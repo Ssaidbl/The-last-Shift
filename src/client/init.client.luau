@@ -1,1 +1,1 @@
--- Client entry point. No gameplay behavior until the GDD is available.
+-- Client entry point for THE LAST SHIFT. Controller initialization is scheduled for S0-04.

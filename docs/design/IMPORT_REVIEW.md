@@ -12,9 +12,11 @@ El ZIP original se proporcionó en esta conversación. Se extrajeron sus archivo
 - El README del Starter especifica Rojo 7.x y dice que no requiere Wally/Aftman. No se encontró un manifiesto que fije las versiones de las herramientas en el Starter.
 - La plantilla del PR fija Rojo, StyLua y Selene con Foreman.
 
-## Decisión pendiente
+## Decisión aprobada el 10 de noviembre de 2026
 
-No se copiaron archivos del Starter sobre el armazón ni se reemplazó `default.project.json`. Hace falta decidir si el Starter original será la base ejecutable o solo referencia. Si se adopta, mover el código debe hacerse en un cambio separado y con CI/Studio para confirmar que el mapa resultante coincide con arquitectura y GDD.
+El proyecto conserva `default.project.json` y el layout `src/shared`, `src/server` y `src/client`. El Starter original queda como referencia. El GDD v1.2 §13 define los siete nombres y direcciones del contrato, con cinco solicitudes del cliente y dos avisos del servidor. Los `RemoteEvent` se declaran en `default.project.json` bajo `ReplicatedStorage.Remotes` y la lista de direcciones vive en `Shared.Config.RemoteContracts`.
+
+Los eventos quedan sin manejadores durante S0-03. Los tipos de solicitud usan `contractId`, la grafía de `ARCHITECTURE.md`, para el identificador de contrato que el GDD describe como `contratoId`. Las validaciones de payload, estado y frecuencia corresponden a los futuros manejadores del servidor.
 
 ## Verificaciones
 

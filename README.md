@@ -4,7 +4,7 @@ Repositorio de trabajo para una experiencia cooperativa de terror para Roblox.
 
 ## Estado
 
-El GDD v1.2 y los documentos de diseño originales están en [`docs/design/`](docs/design/). El layout del Rojo Starter v0.1 ya fue comparado y las diferencias están documentadas; su código fuente aún no se ha incorporado.
+El GDD v1.2 y los documentos de diseño originales están en [`docs/design/`](docs/design/). El proyecto conserva `src/shared`, `src/server` y `src/client` como base de Rojo. El Starter v0.1 queda como referencia de diseño.
 
 ## Responsabilidades
 
@@ -16,7 +16,7 @@ El GDD v1.2 y los documentos de diseño originales están en [`docs/design/`](do
 ## Inicio
 
 1. El repositorio privado Ssaidbl/The-last-Shift ya está creado; conecta este proyecto local con él.
-2. Incorporar los documentos originales GDD v1.2 y Rojo Starter v0.1 sin modificarlos.
+2. Consultar el GDD v1.2, la arquitectura y la revisión del Starter en `docs/design/`.
 3. Instalar Foreman y herramientas: foreman install.
 4. Compilar: rojo build default.project.json --output build.rbxlx.
 5. Trabajar en ramas feature/*, fix/*, docs/* o chore/* y abrir PR a main.

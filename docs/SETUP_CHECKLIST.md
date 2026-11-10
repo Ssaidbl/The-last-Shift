@@ -15,14 +15,14 @@
 - [ ] En Claude Code, abrir /plugin, buscar Roblox Studio e instalar el plugin oficial de Roblox.
 - [ ] Abrir Roblox Studio, iniciar sesión y habilitar Assistant > Settings > MCP Servers > Enable Studio as MCP server. El servidor local no apareció en su ubicación estándar.
 - [ ] Verificar la conexión con /mcp en Claude Code y pedir que liste las ventanas abiertas de Roblox Studio.
-- [ ] Instalar Foreman para Windows y ejecutar foreman install. Foreman y Rojo no están instalados.
+- [x] Verificadas las herramientas locales del Sprint 0: Foreman 1.7.0, Rojo 7.7.1, StyLua 2.6.0 y Selene 0.32.0.
 - [x] Crear y verificar el repositorio privado Ssaidbl/The-last-Shift en GitHub.
 - [ ] Conectar esta carpeta local con el repo y configurar protección de main: PR y CI obligatorios, sin force-push.
 - [x] Crear en GitHub los issues iniciales #1–#4.
 - [x] Importados GDD v1.2, arquitectura, decisiones y Codex Master Brief en docs/design/; se conservaron los originales.
-- [ ] Importar o adoptar el código y configuración del Starter después de revisar y aprobar la diferencia de layout.
+- [x] Aprobado conservar el proyecto Rojo actual y consultar el Starter v0.1 como referencia.
 - [x] Comparado el layout: el Starter usa src/ReplicatedStorage, src/ServerScriptService y src/StarterPlayer, mientras el armazón usa src/shared, src/server y src/client. No se mezclaron automáticamente.
-- [ ] Confirmar la estructura ejecutable elegida y alinear Rojo/CI.
+- [x] Confirmado `default.project.json` como mapa ejecutable usado por el build de CI.
 - [x] CI pasó build Rojo, StyLua y Selene en el intento más reciente observado antes de importar documentos (run 8).
 - [ ] Confirmar que CI pase de nuevo después de los commits documentales.
 - [ ] Abrir el proyecto en Studio y completar una prueba manual.

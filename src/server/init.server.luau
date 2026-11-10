@@ -1,1 +1,1 @@
--- Server entry point. No gameplay behavior until the GDD is available.
+-- Server entry point for THE LAST SHIFT. Service initialization is scheduled for S0-04.
