@@ -19,6 +19,7 @@ jobs:
         uses: Roblox/setup-foreman@v3
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
+          allow-external-github-orgs: true
       - name: Build Rojo project
         run: rojo build default.project.json --output "$RUNNER_TEMP/THE_LAST_SHIFT.rbxlx"
       - name: Check Luau formatting
