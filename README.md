@@ -15,7 +15,7 @@ Este armazón no contiene el GDD v1.2 ni el Rojo Starter v0.1: no aparecieron en
 
 ## Inicio
 
-1. Crear THE-LAST-SHIFT como repositorio privado de GitHub y conectar esta carpeta.
+1. El repositorio privado Ssaidbl/The-last-Shift ya está creado; conecta este proyecto local con él.
 2. Incorporar los documentos originales GDD v1.2 y Rojo Starter v0.1 sin modificarlos.
 3. Instalar Foreman y herramientas: foreman install.
 4. Compilar: rojo build default.project.json --output build.rbxlx.

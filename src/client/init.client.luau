@@ -1,0 +1,1 @@
+-- Client entry point. No gameplay behavior until the GDD is available.

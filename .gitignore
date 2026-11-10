@@ -1,0 +1,11 @@
+build.rbxl
+build.rbxlx
+*.rbxl
+*.rbxlx
+*.rbxm
+*.rbxmx
+.foreman/
+.selene/
+
+work/
+outputs/
