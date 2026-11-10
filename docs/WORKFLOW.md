@@ -1,6 +1,6 @@
 # Flujo, ramas y recuperación
 
-GitHub privado será la fuente central cuando esté creado y conectado. Los commits y PRs conservan historia revisable; mantén respaldos/exportaciones aparte de los archivos binarios de Studio.
+El repositorio privado de GitHub es la fuente central; conecta y usa el checkout local. Los commits y PRs conservan historia revisable; mantén respaldos/exportaciones aparte de los archivos binarios de Studio.
 
 ## Ramas
 
