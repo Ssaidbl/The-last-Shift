@@ -4,7 +4,7 @@ Repositorio de trabajo para una experiencia cooperativa de terror para Roblox.
 
 ## Estado
 
-Este armazón no contiene el GDD v1.2 ni el Rojo Starter v0.1: no aparecieron en las ubicaciones inspeccionadas. No se ha inventado diseño de juego. Importa los originales desde su respaldo en docs/design y src, después de revisarlos.
+El GDD v1.2 y los documentos de diseño originales están en [`docs/design/`](docs/design/). El Rojo Starter v0.1 se conserva como referencia; su estructura aún debe compararse antes de adoptar sus archivos de código.
 
 ## Responsabilidades
 
