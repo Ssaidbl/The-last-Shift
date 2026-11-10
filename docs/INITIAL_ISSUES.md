@@ -1,15 +1,15 @@
 # Issues iniciales (creados en GitHub)
 
-La integración de GitHub no mostró repositorios accesibles y no ofrece crear repositorios. Crear estos issues al conectar el repo privado.
+Repositorio privado: https://github.com/Ssaidbl/The-last-Shift
 
-## Importar fuentes de diseño
-Etiquetas: documentation, blocking. Incorporar el GDD v1.2 y Rojo Starter v0.1 originales sin cambios, comparar layout/dependencias/convenciones y registrar contradicciones. Aceptación: copias originales respaldadas, gaps listados y sin mecánicas inventadas. Bloqueado hasta localizar ambos archivos.
+- [#1 — Conectar el checkout local y proteger main](https://github.com/Ssaidbl/The-last-Shift/issues/1)
+- [#2 — Validar Rojo, formato y análisis estático en CI](https://github.com/Ssaidbl/The-last-Shift/issues/2)
+- [#3 — Conectar Roblox Studio MCP de forma controlada](https://github.com/Ssaidbl/The-last-Shift/issues/3)
+- [#4 — Importar y validar el GDD v1.2 y el Rojo Starter v0.1](https://github.com/Ssaidbl/The-last-Shift/issues/4)
 
-## #1 — Conectar el checkout local y proteger main
-Etiquetas: infrastructure. Crear THE-LAST-SHIFT privado, conectar este checkout y proteger main con PR y CI requeridos; sin force-push ni publicación automática. Verificar visibilidad privada.
+## Alcance
 
-## #2 — Validar Rojo, formato y análisis estático en CI
-Etiquetas: infrastructure, quality. Confirmar versiones y layout tras importar el Starter. Aceptación: build desde checkout, formato/análisis en CI; ningún despliegue a Roblox.
-
-## Conectar Studio MCP
-Etiquetas: integration, security. Configurar el plugin oficial de Roblox y probar lectura de la instancia de Studio de desarrollo. Guardar versión antes de editar; no publicar.
+1. Conectar el checkout local, proteger main con PR y CI requeridos, bloquear force-push y reservar los merges al usuario.
+2. Confirmar versiones y layout Rojo tras revisar el Starter original; exigir build, formato y lint en CI, sin publicación a Roblox.
+3. Instalar el plugin oficial Roblox Studio, habilitar MCP, verificar el lugar de desarrollo y respaldar antes de editar.
+4. Importar y comparar los documentos originales con respaldo, registrar contradicciones y no inventar mecánicas.
