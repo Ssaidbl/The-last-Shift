@@ -77,7 +77,12 @@ print(
 local remoteCount = verifyRemotes(Shared.RemoteContracts)
 print(`{LOG_PREFIX} [2/3] Verified {remoteCount} RemoteEvents in ReplicatedStorage.{Shared.RemoteContracts.FolderName}`)
 
--- Step 3: services. None exist in Sprint 0; each is added here, in dependency order, when its sprint begins.
-print(`{LOG_PREFIX} [3/3] No services registered in Sprint 0`)
+-- Step 3: services, constructed here in dependency order. Each later service is added when its sprint begins.
+local servicesFolder = script:FindFirstChild("Services")
+if not servicesFolder then
+	fail(`{script:GetFullName()}.Services is missing; check the Rojo sync`)
+end
+local gameStateService = requireModule(servicesFolder :: Instance, "GameStateService").new()
+print(`{LOG_PREFIX} [3/3] GameStateService initialized (state {gameStateService:getState()})`)
 
 print(`{LOG_PREFIX} Bootstrap complete in {math.round((os.clock() - startedAt) * 1000)} ms`)
