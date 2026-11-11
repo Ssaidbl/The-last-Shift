@@ -1,0 +1,81 @@
+--!strict
+
+-- Logic and data checks for Sprint 2. There is no local Luau runtime, so run this in Roblox Studio after a Rojo
+-- sync or build: paste it into the command bar (or MCP execute_luau, Edit mode). It prints and returns PASS or FAIL.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
+
+local Shared = require(ReplicatedStorage:WaitForChild("Shared")) :: any
+local Server = ServerScriptService:WaitForChild("Server")
+local MatchRules = require(Server.Logic.MatchRules) :: any
+local Layout = require(Server.Map.VesperLayout) :: any
+
+local failures: { string } = {}
+local checks = 0
+local function check(name: string, condition: boolean)
+	checks += 1
+	if not condition then
+		table.insert(failures, name)
+	end
+end
+
+-- pick: right count, no duplicates, and every objective can be chosen.
+local ids = Shared.Objectives.Ids
+local everSeen: { [string]: boolean } = {}
+local allDistinct = true
+for seed = 1, 500 do
+	local picked = MatchRules.pick(ids, Shared.GameConfig.ObjectivesPerRun, Random.new(seed))
+	local seen: { [string]: boolean } = {}
+	if #picked ~= Shared.GameConfig.ObjectivesPerRun then
+		allDistinct = false
+	end
+	for _, id in picked do
+		if seen[id] then
+			allDistinct = false
+		end
+		seen[id] = true
+		everSeen[id] = true
+	end
+end
+check("pick returns ObjectivesPerRun distinct objectives", allDistinct)
+for _, id in ids do
+	check(`objective {id} can be selected`, everSeen[id] == true)
+end
+check("pick rejects more than the list holds", not pcall(MatchRules.pick, { 1 }, 2, Random.new(1)))
+
+-- Sensor calibration order.
+local order = { 2, 3, 1 }
+check("first right sensor advances", MatchRules.sensorStep(order, 0, 2) == 1)
+check("second right sensor advances", MatchRules.sensorStep(order, 1, 3) == 2)
+check("last right sensor completes", MatchRules.sensorStep(order, 2, 1) == 3)
+check("wrong sensor resets", MatchRules.sensorStep(order, 1, 1) == 0)
+check("wrong first sensor stays at 0", MatchRules.sensorStep(order, 0, 3) == 0)
+
+-- Extraction levers.
+local window = Shared.GameConfig.LeverWindowSeconds
+check("levers inside the window complete", MatchRules.leversComplete({ 0, window }, 2, window))
+check("levers outside the window do not", not MatchRules.leversComplete({ 0, window + 1 }, 2, window))
+check("one lever is not enough", not MatchRules.leversComplete({ 5, nil }, 2, window))
+
+-- Outcome (GDD section 4: at least one extracted player wins).
+local outcome, reason = MatchRules.extractionOutcome(1)
+check("one extraction is a success", outcome == "success" and reason == "extracted")
+outcome, reason = MatchRules.extractionOutcome(0)
+check("no extraction is a failure", outcome == "failure" and reason == "no_extraction")
+
+-- Data consistency.
+check("five objectives defined", #ids == 5)
+check("objectives per run fits the list", Shared.GameConfig.ObjectivesPerRun <= #ids)
+local points = Layout.Points
+check("two fuse spots available", #points.Fuse >= 2)
+check("two panel spots available", #points.Panel >= 2)
+check("three sensors with labels", #points.Sensor == 3 and #points.SensorLabels == 3)
+check("two levers", #points.Lever == 2)
+check("insertion spots for a full party", #Layout.InsertionPoints >= Shared.GameConfig.MaxPlayers)
+
+local result = if #failures == 0
+	then `PASS ({checks} checks)`
+	else `FAIL ({#failures}/{checks}): {table.concat(failures, "; ")}`
+print(`[THE_LAST_SHIFT][TEST] MatchRules.spec {result}`)
+return result
