@@ -61,8 +61,8 @@ These are implementation details, not design or gameplay decisions. Revisit them
 
 ## Temporary implementation choices (Sprint 1)
 
-- **Service construction:** the server bootstrap requires each service from `ServerScriptService.Server.Services` and builds it with a plain `Service.new(...)` call in step 3, passing dependencies as arguments. No generic loader or framework until several services need one.
-- **GameStateService API:** `new()` starts in `WAITING`; `getState()` returns the current phase; `transitionTo(target)` commits only the transitions of [ARCHITECTURE.md](ARCHITECTURE.md) §7. It returns `true` when the session ends up in `target`. Asking for the current phase again is a no-op that also returns `true` (idempotent repeat). An unknown phase or a transition outside the allowlist returns `false` plus a reason and leaves the state unchanged.
+- **Service lifetime:** each server service is a module singleton under `ServerScriptService.Server.Services`. `require` returns the service itself with its state kept private in the module, so the bootstrap (step 3) and any later server service share the one live instance by requiring the same module. No `new()`, `_G`, registry or generic loader until several services need one.
+- **GameStateService API:** the module starts in `WAITING` when first required; `GameStateService.getState()` returns the current phase; `GameStateService.transitionTo(target)` commits only the transitions of [ARCHITECTURE.md](ARCHITECTURE.md) §7. It returns `true` when the session ends up in `target`. Asking for the current phase again is a no-op that also returns `true` (idempotent repeat). An unknown phase or a transition outside the allowlist returns `false` plus a reason and leaves the state unchanged.
 - **Not yet wired:** nothing calls `transitionTo` and no state is sent through `MissionStateChanged`. Start validation, timers, session cleanup and broadcasting come with the services that own them. "Server close" after `RESULTS` is a shutdown, not a phase.
 
 ## Change-control rule
