@@ -34,7 +34,7 @@ end
 -- or the session was already there (repeating an applied transition is a no-op).
 -- Returns false and a reason, without changing state, for unknown phases or transitions not in the allowlist.
 function GameStateService.transitionTo(target: ExpeditionPhase): (boolean, string?)
-	if ALLOWED[target] == nil then
+	if type(target) ~= "string" or ALLOWED[target] == nil then
 		return false, `unknown phase {tostring(target)}`
 	end
 	if target == state then
