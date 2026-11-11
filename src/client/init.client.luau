@@ -71,12 +71,14 @@ print(`{LOG_PREFIX} [2/3] Verified {remoteCount} RemoteEvents in ReplicatedStora
 
 -- Step 3: controllers, in order. Each later controller is added here when its sprint begins.
 local controllers = waitForChild(script, "Controllers")
-local hudModule = controllers and waitForChild(controllers, "HudController")
-if not (hudModule and hudModule:IsA("ModuleScript")) then
-	fail(`ModuleScript {script:GetFullName()}.Controllers.HudController not found within {WAIT_TIMEOUT_SECONDS} s`)
-end
 local remotesFolder = ReplicatedStorage:FindFirstChild(Shared.RemoteContracts.FolderName) :: Folder
-require(hudModule :: ModuleScript).init(Shared, remotesFolder)
-print(`{LOG_PREFIX} [3/3] HudController initialized`)
+for _, name in { "HudController", "InteractionController" } do
+	local controller = controllers and waitForChild(controllers, name)
+	if not (controller and controller:IsA("ModuleScript")) then
+		fail(`ModuleScript {script:GetFullName()}.Controllers.{name} not found within {WAIT_TIMEOUT_SECONDS} s`)
+	end
+	require(controller :: ModuleScript).init(Shared, remotesFolder)
+end
+print(`{LOG_PREFIX} [3/3] HudController and InteractionController initialized`)
 
 print(`{LOG_PREFIX} Bootstrap complete in {math.round((os.clock() - startedAt) * 1000)} ms`)

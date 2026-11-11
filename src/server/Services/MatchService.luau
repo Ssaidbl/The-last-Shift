@@ -362,8 +362,11 @@ local function onCharacterAdded(player: Player, character: Model)
 	if not (humanoid and root) or player.Character ~= character then
 		return
 	end
+	-- The connection dies with the character; the check ignores a stale character after a respawn.
 	humanoid.Died:Connect(function()
-		onMemberDown(player, "incapacitated")
+		if player.Character == character then
+			onMemberDown(player, "incapacitated")
+		end
 	end)
 
 	-- A party member whose character arrives during INSERTION is placed at the entrance now.
@@ -449,6 +452,7 @@ function MatchService.init(remotesFolder: Folder)
 	assert(missionStateChanged == nil, "MatchService.init called twice")
 	missionStateChanged = Shared.getRemoteEvent(remotesFolder, "MissionStateChanged")
 	Shared.getRemoteEvent(remotesFolder, "RequestStartExpedition").OnServerEvent:Connect(onRequestStart)
+	Shared.getRemoteEvent(remotesFolder, "RequestInteract").OnServerEvent:Connect(ObjectiveService.handleInteract)
 	Players.PlayerAdded:Connect(onPlayerAdded)
 	for _, player in Players:GetPlayers() do
 		task.spawn(onPlayerAdded, player)
