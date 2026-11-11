@@ -28,7 +28,7 @@
 - [x] Confirmado `default.project.json` como mapa ejecutable usado por el build de CI.
 - [x] [CI #16](https://github.com/Ssaidbl/The-last-Shift/actions/runs/42922309269) pasó el build de Rojo, StyLua y Selene para el commit `3964414` del PR #6, después de la importación documental.
 - [x] Prueba manual de S0-04 en Studio (10 de noviembre de 2026, ejecutada en la sesión de ChatGPT/Codex mediante Studio MCP, revisando Output): Baseplate temporal `Place1` conectado a Rojo y Play simple. Los arranques de servidor y cliente terminaron y cada uno verificó los siete RemoteEvents de `ReplicatedStorage.Remotes`. También apareció el aviso de Studio `ContentId ... Asset type does not match requested type – Studio`, que no viene del proyecto. El lugar no se guardó ni se publicó.
-- [ ] Revisar el PR #5 y aprobar su merge a main cuando estés conforme.
+- [ ] Revisar los PR #5–#8; están abiertos en borrador. El PR #7 está apilado sobre #6 y el PR #8 sobre #7. CI (`.github/workflows/ci.yml`) solo se dispara para PRs cuyo destino sea `main`, así que no hay ejecución automática para los PR apilados; antes de integrar, confirma CI en un PR final dirigido a `main`. El usuario aprueba los merges.
 
 ## Producción
 
