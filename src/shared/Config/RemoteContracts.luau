@@ -1,0 +1,17 @@
+--!strict
+
+-- GDD v1.2, section 13. Request validation belongs to server handlers.
+return table.freeze({
+	FolderName = "Remotes",
+	ClientToServer = table.freeze({
+		"RequestStartExpedition",
+		"RequestInteract",
+		"RequestUseItem",
+		"RequestNoiseAction",
+		"RequestContractClaim",
+	}),
+	ServerToClient = table.freeze({
+		"MissionStateChanged",
+		"MonsterCue",
+	}),
+})
