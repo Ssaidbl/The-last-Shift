@@ -1,0 +1,1 @@
+-- Shared module root. Await approved GDD and architecture.
