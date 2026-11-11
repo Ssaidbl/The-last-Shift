@@ -23,6 +23,10 @@ local ERROR_COLOR = Color3.fromRGB(220, 70, 70)
 local LOCKED_COLOR = Color3.fromRGB(90, 90, 96)
 local LEVER_COUNT = 2
 local PANEL_COUNT = 2
+-- Network slack for server-measured holds: the hold may look this much shorter, and the request must arrive
+-- within the window after the hold completes.
+local HOLD_TOLERANCE_SECONDS = 0.25
+local HOLD_REQUEST_WINDOW_SECONDS = 2
 
 export type Hooks = {
 	canInteract: (player: Player) -> boolean,
@@ -55,7 +59,7 @@ type Run = {
 	status: { [string]: Status },
 	connections: { RBXScriptConnection },
 	interactions: { [string]: Interaction },
-	holdStartedAt: { [Player]: { interactionId: string, at: number } },
+	holdStartedAt: { [Player]: { interactionId: string, at: number, endedAt: number? } },
 	carrying: { [Player]: Carry },
 	lastAttemptAt: { [Player]: number },
 	allCompleteFired: boolean,
@@ -157,9 +161,10 @@ local function connectPrompt(
 		table.insert(
 			run.connections,
 			prompt.PromptButtonHoldEnded:Connect(function(player: Player)
+				-- Recorded rather than cleared: the release may replicate before or after the RequestInteract.
 				local hold = run.holdStartedAt[player]
-				if hold and hold.interactionId == interactionId and os.clock() - hold.at < holdSeconds - 0.25 then
-					run.holdStartedAt[player] = nil
+				if hold and hold.interactionId == interactionId and hold.endedAt == nil then
+					hold.endedAt = os.clock()
 				end
 			end)
 		)
@@ -510,11 +515,17 @@ function ObjectiveService.handleInteract(player: Player, ...: unknown)
 	run.lastAttemptAt[player] = now
 
 	if interaction.holdSeconds > 0 then
+		-- One uninterrupted hold, consumed by one request that arrives shortly after it completes.
 		local hold = run.holdStartedAt[player]
-		if not (hold and hold.interactionId == interactionId and now - hold.at >= interaction.holdSeconds - 0.25) then
+		run.holdStartedAt[player] = nil
+		if not (hold and hold.interactionId == interactionId) then
 			return
 		end
-		run.holdStartedAt[player] = nil
+		local completedAt = hold.at + interaction.holdSeconds - HOLD_TOLERANCE_SECONDS
+		local heldUntil = hold.endedAt or now
+		if heldUntil < completedAt or now - completedAt > HOLD_REQUEST_WINDOW_SECONDS then
+			return
+		end
 	end
 
 	if validate(run, player, interaction.prop) then

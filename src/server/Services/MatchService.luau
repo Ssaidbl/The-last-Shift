@@ -353,6 +353,12 @@ local function onMemberDown(player: Player, status: RemoteRequests.MemberStatus)
 	ObjectiveService.releasePlayer(player)
 	print(`{LOG_PREFIX} {member.name} is {status}`)
 	broadcast()
+	-- During INSERTION the remaining members may now all be placed; beginActive then fails the run if none is left.
+	local current = run
+	if phase == "INSERTION" and current and allPlaced(current) then
+		beginActive()
+		return
+	end
 	checkParty()
 end
 
