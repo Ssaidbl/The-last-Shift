@@ -10,6 +10,38 @@ export type RequestNoiseAction = (noiseType: string) -> ()
 export type RequestContractClaim = (contractId: string) -> ()
 
 -- Server-to-client payloads. Only the server builds and fires them.
-export type MissionStateChanged = { phase: ExpeditionTypes.ExpeditionPhase }
+export type MemberStatus = "active" | "incapacitated" | "disconnected" | "extracted"
+
+export type PartyMember = {
+	userId: number,
+	name: string,
+	status: MemberStatus,
+	carrying: string?, -- display name of the carried item, if any
+}
+
+export type ObjectiveStatus = {
+	id: string, -- an Objectives.Ids entry; names and descriptions live in Shared.Config.Objectives
+	progress: string,
+	complete: boolean,
+	locked: boolean,
+}
+
+export type Outcome = "success" | "failure"
+export type OutcomeReason = "extracted" | "no_extraction" | "time" | "incapacitated" | "empty"
+
+export type MissionSnapshot = {
+	phase: ExpeditionTypes.ExpeditionPhase,
+	phaseEndsAt: number?, -- workspace:GetServerTimeNow() time at which the current phase times out
+	playerCount: number,
+	contractId: string?,
+	party: { PartyMember },
+	objectives: { ObjectiveStatus },
+	outcome: Outcome?,
+	outcomeReason: OutcomeReason?,
+	durationSeconds: number?,
+	notice: string?, -- only in snapshots sent to a single player, e.g. a rejected request
+}
+
+export type MissionStateChanged = MissionSnapshot
 
 return table.freeze({})
