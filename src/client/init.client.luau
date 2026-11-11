@@ -69,7 +69,14 @@ print(`{LOG_PREFIX} [1/3] Shared modules loaded`)
 local remoteCount = verifyRemotes(Shared.RemoteContracts)
 print(`{LOG_PREFIX} [2/3] Verified {remoteCount} RemoteEvents in ReplicatedStorage.{Shared.RemoteContracts.FolderName}`)
 
--- Step 3: controllers. None exist in Sprint 0; each is added here, in order, when its sprint begins.
-print(`{LOG_PREFIX} [3/3] No controllers registered in Sprint 0`)
+-- Step 3: controllers, in order. Each later controller is added here when its sprint begins.
+local controllers = waitForChild(script, "Controllers")
+local hudModule = controllers and waitForChild(controllers, "HudController")
+if not (hudModule and hudModule:IsA("ModuleScript")) then
+	fail(`ModuleScript {script:GetFullName()}.Controllers.HudController not found within {WAIT_TIMEOUT_SECONDS} s`)
+end
+local remotesFolder = ReplicatedStorage:FindFirstChild(Shared.RemoteContracts.FolderName) :: Folder
+require(hudModule :: ModuleScript).init(Shared, remotesFolder)
+print(`{LOG_PREFIX} [3/3] HudController initialized`)
 
 print(`{LOG_PREFIX} Bootstrap complete in {math.round((os.clock() - startedAt) * 1000)} ms`)
