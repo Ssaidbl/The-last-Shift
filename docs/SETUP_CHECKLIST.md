@@ -23,8 +23,7 @@
 - [x] Aprobado conservar el proyecto Rojo actual y consultar el Starter v0.1 como referencia.
 - [x] Comparado el layout: el Starter usa src/ReplicatedStorage, src/ServerScriptService y src/StarterPlayer, mientras el armazón usa src/shared, src/server y src/client. No se mezclaron automáticamente.
 - [x] Confirmado `default.project.json` como mapa ejecutable usado por el build de CI.
-- [x] CI pasó build Rojo, StyLua y Selene en el intento más reciente observado antes de importar documentos (run 8).
-- [ ] Confirmar que CI pase de nuevo después de los commits documentales.
+- [x] [CI #16](https://github.com/Ssaidbl/The-last-Shift/actions/runs/42922309269) pasó el build de Rojo, StyLua y Selene para el commit `3964414` del PR #6, después de la importación documental.
 - [ ] Abrir el proyecto en Studio y completar una prueba manual.
 - [ ] Revisar el PR #5 y aprobar su merge a main cuando estés conforme.
 

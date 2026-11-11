@@ -1,7 +1,7 @@
 # THE LAST SHIFT — Codex Master Brief v1.2
 
 **Fecha:** 6 de noviembre de 2026  
-**Fuente de verdad:** `docs/GDD_v1.2.md` y `docs/ARCHITECTURE.md` (resumidos en este brief).  
+**Fuente de verdad:** [GDD v1.2](GDD_v1.2.md) y [arquitectura técnica](ARCHITECTURE.md), ambos en `docs/design/`.\
 **Estado:** Concepto aprobado; MVP por construir.
 
 ## Visión aprobada

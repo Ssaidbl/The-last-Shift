@@ -53,59 +53,50 @@ If players need a persistent social hub or matchmaking across servers, consider:
 
 **Rule:** the client requests an action; the server decides whether the action is valid and applies the resulting state change.
 
-## 4. Proposed repository structure
+## 4. Current repository structure
+
+`default.project.json` defines the approved Rojo map. The Rojo Starter v0.1 remains a reference for design and implementation. See [the import review](IMPORT_REVIEW.md) for the layout decision.
 
 ```text
 THE_LAST_SHIFT/
 ├── default.project.json
 ├── README.md
-├── aftman.toml
+├── foreman.toml
+├── selene.toml
 ├── docs/
-│   ├── GDD_v1.2.md
-│   ├── ARCHITECTURE.md
-│   ├── DECISIONS.md
-│   └── CODEX_MASTER_BRIEF.md
-├── src/
-│   ├── ReplicatedStorage/
-│   │   ├── Shared/
-│   │   │   ├── Config/
-│   │   │   ├── Types/
-│   │   │   └── Util/
-│   │   └── Remotes/
-│   ├── ServerScriptService/
-│   │   ├── Bootstrap.server.lua
-│   │   └── Services/
-│   │       ├── GameStateService.lua
-│   │       ├── MatchService.lua
-│   │       ├── ObjectiveService.lua
-│   │       ├── InteractionService.lua
-│   │       ├── MonsterService.lua
-│   │       ├── NoiseService.lua
-│   │       ├── InventoryService.lua
-│   │       ├── RewardService.lua
-│   │       ├── ContractService.lua
-│   │       ├── ProfileService.lua
-│   │       └── AnalyticsService.lua
-│   ├── ServerStorage/
-│   │   ├── Maps/
-│   │   ├── NPCs/
-│   │   └── ItemTemplates/
-│   └── StarterPlayer/
-│       └── StarterPlayerScripts/
-│           ├── ClientBootstrap.client.lua
-│           └── Controllers/
-│               ├── CameraController.lua
-│               ├── InputController.lua
-│               ├── HUDController.lua
-│               ├── InteractionController.lua
-│               ├── AudioController.lua
-│               └── EffectsController.lua
-└── tests/
-    ├── unit/
-    └── playtest-checklists/
+│   └── design/
+│       ├── GDD_v1.2.md
+│       ├── ARCHITECTURE.md
+│       ├── DECISIONS.md
+│       ├── CODEX_MASTER_BRIEF.md
+│       └── IMPORT_REVIEW.md
+└── src/
+    ├── shared/
+    │   ├── init.luau
+    │   ├── Config/
+    │   │   ├── GameConfig.luau
+    │   │   └── RemoteContracts.luau
+    │   ├── Types/
+    │   │   ├── ExpeditionTypes.luau
+    │   │   └── RemoteRequests.luau
+    │   └── Util/
+    │       └── getRemoteEvent.luau
+    ├── server/
+    │   └── init.server.luau
+    └── client/
+        └── init.client.luau
 ```
 
-The folder list is a target architecture, not a command to create empty modules for every possible feature. Create a module only when it has a real responsibility in the current sprint.
+| Repository source | Roblox Studio instance |
+|---|---|
+| `src/shared` | `ReplicatedStorage.Shared` |
+| `src/server` | `ServerScriptService.Server` |
+| `src/client` | `StarterPlayer.StarterPlayerScripts.Client` |
+| Remote declarations in `default.project.json` | `ReplicatedStorage.Remotes` |
+
+`foreman.toml` pins Rojo 7.7.1, StyLua 2.6.0, and Selene 0.32.0 for local development and CI. See the [README](../../README.md) for setup and synchronization.
+
+As implementation progresses, add server services under `src/server/Services`, client controllers under `src/client/Controllers`, and tests under `tests/` as needed. Keep map, NPC, and item templates in Studio under `ServerStorage`. Create each module when it has a responsibility in the current sprint.
 
 ## 5. Service responsibilities and dependencies
 
