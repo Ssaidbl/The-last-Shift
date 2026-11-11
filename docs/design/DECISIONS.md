@@ -54,10 +54,16 @@ Process rules, including the user's approval of merges to `main` and of any publ
 These are implementation details, not design or gameplay decisions. Revisit them when the related system is built, and record any change here first, as the change-control rule below requires.
 
 - **S0-04 remote check:** the server bootstrap verifies the declared RemoteEvents and stops with `Bootstrap failed` if one is missing or has the wrong class; it does not create them at runtime, so `default.project.json` stays the single declaration.
-- **No service or controller loader yet:** both bootstraps reserve step 3 for services and controllers. Their initialization and dependency-injection API will be defined with the first service in Sprint 1.
-- **Boot steps 4–5 pending:** loading profiles (`ProfileService`) and starting the session as `WAITING` (`GameStateService`) from [ARCHITECTURE.md](ARCHITECTURE.md) §6 wait until those services exist.
+- **No service or controller loader yet:** both bootstraps reserve step 3 for services and controllers. Sprint 1 updates the server side below; the client still has no controllers.
+- **Boot step 4 pending:** loading profiles (`ProfileService`) from [ARCHITECTURE.md](ARCHITECTURE.md) §6 waits until that service exists.
 - **Client wait limit:** the client waits at most 10 seconds in total (`WAIT_TIMEOUT_SECONDS`) for `Shared` and the remotes, then fails with a clear message.
 - **Log prefix:** bootstrap logs use `[THE_LAST_SHIFT][SERVER]` and `[THE_LAST_SHIFT][CLIENT]`.
+
+## Temporary implementation choices (Sprint 1)
+
+- **Service lifetime:** each server service is a module singleton under `ServerScriptService.Server.Services`. `require` returns the service itself with its state kept private in the module, so the bootstrap (step 3) and any later server service share the one live instance by requiring the same module. No `new()`, `_G`, registry or generic loader until several services need one.
+- **GameStateService API:** the module starts in `WAITING` when first required; `GameStateService.getState()` returns the current phase; `GameStateService.transitionTo(target)` commits only the transitions of [ARCHITECTURE.md](ARCHITECTURE.md) §7. It returns `true` when the session ends up in `target`. Asking for the current phase again is a no-op that also returns `true` (idempotent repeat). An unknown phase or a transition outside the allowlist returns `false` plus a reason and leaves the state unchanged.
+- **Not yet wired:** nothing calls `transitionTo` and no state is sent through `MissionStateChanged`. Start validation, timers, session cleanup and broadcasting come with the services that own them. "Server close" after `RESULTS` is a shutdown, not a phase.
 
 ## Change-control rule
 
