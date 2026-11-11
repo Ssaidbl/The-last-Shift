@@ -24,7 +24,7 @@ Las decisiones aprobadas y las elecciones temporales de implementación están e
 3. Instalar Foreman y las herramientas fijadas (ver *Herramientas*).
 4. Compilar y revisar formato y lint (ver *Build, formato y lint*).
 5. Trabajar en ramas feature/*, fix/*, docs/* o chore/* y abrir PR a main.
-6. Pasar CI, checklist y revisión Codex. El usuario aprueba el merge y toda publicación a Roblox.
+6. Pasar CI, checklist y revisión Codex. Para la revisión, ejecuta `git fetch origin` y luego `codex review --base origin/main` desde la raíz del repositorio, en tu rama de trabajo (en PowerShell con scripts bloqueados, usa `codex.cmd`). Es de solo lectura: no publica ni integra cambios. El usuario aprueba el merge y toda publicación a Roblox.
 
 ### Herramientas
 

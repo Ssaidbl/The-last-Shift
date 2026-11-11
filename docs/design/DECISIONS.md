@@ -39,8 +39,15 @@
 
 - **Rojo layout (approved 10 November 2026):** keep `default.project.json` with `src/shared` → `ReplicatedStorage.Shared`, `src/server` → `ServerScriptService.Server` and `src/client` → `StarterPlayer.StarterPlayerScripts.Client`. The Rojo Starter v0.1 is a reference only. See [IMPORT_REVIEW.md](IMPORT_REVIEW.md).
 - **Remote contract (approved 10 November 2026):** the seven RemoteEvents of GDD §13 are declared in `default.project.json` under `ReplicatedStorage.Remotes`; their names and directions live in `Shared.Config.RemoteContracts`. Request types use the spelling `contractId`. See [IMPORT_REVIEW.md](IMPORT_REVIEW.md).
-- **Toolchain and CI:** `foreman.toml` pins Rojo 7.7.1, StyLua 2.6.0 and Selene 0.32.0 ([ARCHITECTURE.md](ARCHITECTURE.md) §4). CI runs the Rojo build, `stylua --check src` and `selene src` on pull requests and pushes to `main`; it never publishes to Roblox.
-- **Approvals:** merges to `main` and any publication of places or assets require the user's explicit approval ([AGENTS.md](../../AGENTS.md)).
+
+## Current repository configuration
+
+Recorded for reproducibility. This is the current implementation setup, not an approved product or design decision.
+
+- **Toolchain:** `foreman.toml` pins Rojo 7.7.1, StyLua 2.6.0 and Selene 0.32.0, as described in [ARCHITECTURE.md](ARCHITECTURE.md) §4.
+- **CI:** [`ci.yml`](../../.github/workflows/ci.yml) runs the Rojo build, `stylua --check src` and `selene src` on pull requests and pushes to `main`; it never publishes to Roblox.
+
+Process rules, including the user's approval of merges to `main` and of any publication, live in [AGENTS.md](../../AGENTS.md).
 
 ## Temporary implementation choices (Sprint 0)
 
