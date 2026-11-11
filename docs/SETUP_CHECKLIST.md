@@ -12,9 +12,11 @@
 ## Pendiente en tu equipo o cuenta
 
 - [x] Ejecutado /codex:setup en Claude Code (10 de noviembre de 2026): instaló Codex CLI 0.167.1 con `npm install -g @openai/codex` y reportó Ready. `codex login status` confirma la sesión con ChatGPT y el plugin codex@openai-codex 1.0.6 sigue habilitado.
-- [ ] Plugin oficial de Roblox Studio en Claude Code: no instalado (`claude plugin list` no lo muestra). Es opcional para la conexión: Claude Code ya usa directamente el servidor MCP integrado en Studio (ver abajo).
+- [ ] Plugin oficial de Roblox Studio en Claude Code (`Roblox/roblox-studio-agent-plugin`): pendiente. `claude plugin list` muestra `codex@openai-codex` habilitado y `roblox-dev@synced` cargado (plugin comunitario de skills para Luau/Roblox), pero ningún plugin identificable como el oficial.
 - [x] Activado en Roblox Studio Assistant > Configuración > Servidores MCP > Habilitar Studio como servidor MCP. El servidor integrado se inicia con `%LOCALAPPDATA%\Roblox\mcp.bat`.
-- [x] Conexión MCP de Claude Code: el servidor `Roblox_Studio` está registrado con alcance local para esta carpeta (`cmd.exe /c cd /d %LOCALAPPDATA%\Roblox && .\mcp.bat`). `claude mcp get Roblox_Studio` reporta Connected, `/mcp` mostró 38 herramientas y una prueba de solo lectura listó los lugares abiertos y describió el lugar activo. Solo aplica a Claude Code abierto en esta carpeta; otra carpeta u otro cliente necesitan su propio registro.
+- [x] Servidor `Roblox_Studio` registrado en Claude Code con alcance local para esta carpeta (`cmd.exe /c cd /d %LOCALAPPDATA%\Roblox && .\mcp.bat`).
+- [ ] Conexión MCP de Claude Code con Studio y prueba `/mcp`: pendiente. El 10 de noviembre de 2026, con `Place1` abierto, `claude mcp get Roblox_Studio` devolvió `Status: Failed to connect` e `Issue: CONNECTION_CLOSED`; otro chequeo posterior respondió `Connected`, así que la conexión no es estable. Falta confirmar con `/mcp` en Claude Code.
+- [x] Studio MCP conectado desde la sesión de ChatGPT/Codex (verificado por ChatGPT el 10 de noviembre de 2026). Es una conexión aparte de la de Claude Code.
 - [x] Verificadas las herramientas locales del Sprint 0: Foreman 1.7.0, Rojo 7.7.1, StyLua 2.6.0 y Selene 0.32.0.
 - [x] Crear y verificar el repositorio privado Ssaidbl/The-last-Shift en GitHub.
 - [x] Checkout local conectado: `origin` apunta a https://github.com/Ssaidbl/The-last-Shift.git y `git ls-remote origin` responde.
@@ -25,7 +27,7 @@
 - [x] Comparado el layout: el Starter usa src/ReplicatedStorage, src/ServerScriptService y src/StarterPlayer, mientras el armazón usa src/shared, src/server y src/client. No se mezclaron automáticamente.
 - [x] Confirmado `default.project.json` como mapa ejecutable usado por el build de CI.
 - [x] [CI #16](https://github.com/Ssaidbl/The-last-Shift/actions/runs/42922309269) pasó el build de Rojo, StyLua y Selene para el commit `3964414` del PR #6, después de la importación documental.
-- [x] Prueba manual de S0-04 en Studio (10 de noviembre de 2026, ejecutada y reportada por el usuario): Baseplate temporal `Place1` conectado a Rojo y Play simple (F5). Explorer mostró los siete RemoteEvents en `ReplicatedStorage.Remotes` y la salida mostró los logs de arranque de servidor y cliente correctos, sin errores. El lugar no se guardó ni se publicó.
+- [x] Prueba manual de S0-04 en Studio (10 de noviembre de 2026, ejecutada en la sesión de ChatGPT/Codex mediante Studio MCP, revisando Output): Baseplate temporal `Place1` conectado a Rojo y Play simple. Los arranques de servidor y cliente terminaron y cada uno verificó los siete RemoteEvents de `ReplicatedStorage.Remotes`. También apareció el aviso de Studio `ContentId ... Asset type does not match requested type – Studio`, que no viene del proyecto. El lugar no se guardó ni se publicó.
 - [ ] Revisar el PR #5 y aprobar su merge a main cuando estés conforme.
 
 ## Producción
