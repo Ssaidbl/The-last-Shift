@@ -84,6 +84,8 @@ if not servicesFolder then
 	fail(`{script:GetFullName()}.Services is missing; check the Rojo sync`)
 end
 local GameStateService = requireModule(servicesFolder :: Instance, "GameStateService")
-print(`{LOG_PREFIX} [3/3] GameStateService initialized (state {GameStateService.getState()})`)
+local MatchService = requireModule(servicesFolder :: Instance, "MatchService")
+MatchService.init(ReplicatedStorage:FindFirstChild(Shared.RemoteContracts.FolderName) :: Folder)
+print(`{LOG_PREFIX} [3/3] GameStateService (state {GameStateService.getState()}) and MatchService initialized`)
 
 print(`{LOG_PREFIX} Bootstrap complete in {math.round((os.clock() - startedAt) * 1000)} ms`)

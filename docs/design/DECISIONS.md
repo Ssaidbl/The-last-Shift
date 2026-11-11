@@ -63,7 +63,17 @@ These are implementation details, not design or gameplay decisions. Revisit them
 
 - **Service lifetime:** each server service is a module singleton under `ServerScriptService.Server.Services`. `require` returns the service itself with its state kept private in the module, so the bootstrap (step 3) and any later server service share the one live instance by requiring the same module. No `new()`, `_G`, registry or generic loader until several services need one.
 - **GameStateService API:** the module starts in `WAITING` when first required; `GameStateService.getState()` returns the current phase; `GameStateService.transitionTo(target)` commits only the transitions of [ARCHITECTURE.md](ARCHITECTURE.md) §7. It returns `true` when the session ends up in `target`. Asking for the current phase again is a no-op that also returns `true` (idempotent repeat). An unknown phase or a transition outside the allowlist returns `false` plus a reason and leaves the state unchanged.
-- **Not yet wired:** nothing calls `transitionTo` and no state is sent through `MissionStateChanged`. Start validation, timers, session cleanup and broadcasting come with the services that own them. "Server close" after `RESULTS` is a shutdown, not a phase.
+- **Not yet wired (Sprint 1):** nothing called `transitionTo`. Sprint 2 wires the start request below. "Server close" after `RESULTS` is a shutdown, not a phase.
+
+## Temporary implementation choices (Sprint 2)
+
+- **Who may start (approved by the user, 11 November 2026):** any player currently in the server may send `RequestStartExpedition` while the session is `WAITING`. There is no host role.
+- **Start flow:** `MatchService` owns the handler. It validates, in order: rate limit, arguments, `WAITING`, sender still in the server, and player count against `GameConfig.MinPlayers`–`MaxPlayers`. It then calls `GameStateService.transitionTo("BRIEFING")`, creates the run context (`runId` from `HttpService:GenerateGUID`, requesting user ID, party user IDs) and fires `MissionStateChanged` to all clients. The check, transition and broadcast run without yielding, so two requests cannot both start a run. `MatchService.init(remotesFolder)` is called once from bootstrap step 3; `MatchService.getContext()` returns the frozen context, or `nil` before a start.
+- **Rate limit:** one start request per player every 2 seconds (`START_REQUEST_INTERVAL_SECONDS` in `MatchService`). Requests over the limit are dropped without a log line. Revisit when a design value exists.
+- **Contracts fail closed:** the GDD allows an optional `contractId` but defines no catalog. Until one is approved, only a missing or empty `contractId` is accepted; any other value is rejected with `contracts are not defined yet`.
+- **Rejections:** the server logs a `warn` with the user ID and the reason. Nothing is sent back to the client, since no reply remote is approved.
+- **`MissionStateChanged` payload:** `{ phase = <ExpeditionPhase> }` only (type `RemoteRequests.MissionStateChanged`). The `runId` stays on the server until a client needs it. Players who join later do not receive the current phase yet.
+- **BRIEFING does not advance:** no briefing timer, ready check or `BRIEFING → INSERTION` exists yet; the session stays in `BRIEFING` until those are specified.
 
 ## Change-control rule
 

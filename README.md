@@ -6,7 +6,7 @@ Repositorio de trabajo para una experiencia cooperativa de terror para Roblox.
 
 El GDD v1.2 y los documentos de diseño originales están en [`docs/design/`](docs/design/). El proyecto conserva `src/shared`, `src/server` y `src/client` como base de Rojo. El Starter v0.1 queda como referencia de diseño.
 
-**El juego completó Sprint 0 (fundaciones), está en Sprint 1 y todavía no tiene loop jugable.** Solo existen la estructura Rojo, la configuración y los contratos compartidos, los siete `RemoteEvent` declarados en `default.project.json` y los arranques de servidor y cliente (S0-04). Sprint 1 añade `GameStateService`, que solo inicia la sesión en `WAITING`; aún nada la hace avanzar. No hay mapa, objetivos, El Eco, interfaz, inventario ni progreso persistente: al pulsar Play solo aparecen los logs de arranque descritos abajo.
+**El juego completó Sprint 0 (fundaciones), está en Sprint 2 y todavía no tiene loop jugable.** Solo existen la estructura Rojo, la configuración y los contratos compartidos, los siete `RemoteEvent` declarados en `default.project.json` y los arranques de servidor y cliente (S0-04). Sprint 1 añadió `GameStateService`, que inicia la sesión en `WAITING`. Sprint 2 añade `MatchService`: cualquier jugador puede enviar `RequestStartExpedition` sin contrato y, si el servidor lo valida, la sesión pasa a `BRIEFING` y se publica `MissionStateChanged`; todavía no hay interfaz ni nada que la haga avanzar después de `BRIEFING`. No hay mapa, objetivos, El Eco, interfaz, inventario ni progreso persistente: al pulsar Play solo aparecen los logs de arranque descritos abajo.
 
 Las decisiones aprobadas y las elecciones temporales de implementación están en [`docs/design/DECISIONS.md`](docs/design/DECISIONS.md). El GDD v1.2 (S0-05) lo llama `docs/DECISIONS.md`; la ruta canónica es `docs/design/DECISIONS.md` y no hay otro registro.
 
@@ -59,7 +59,7 @@ Resultado esperado: `Built project to build.rbxlx`, `stylua --check` sin salida 
    [THE_LAST_SHIFT][SERVER] Bootstrap started
    [THE_LAST_SHIFT][SERVER] [1/3] Shared modules loaded (party size 1-5)
    [THE_LAST_SHIFT][SERVER] [2/3] Verified 7 RemoteEvents in ReplicatedStorage.Remotes
-   [THE_LAST_SHIFT][SERVER] [3/3] GameStateService initialized (state WAITING)
+   [THE_LAST_SHIFT][SERVER] [3/3] GameStateService (state WAITING) and MatchService initialized
    [THE_LAST_SHIFT][SERVER] Bootstrap complete in N ms
    [THE_LAST_SHIFT][CLIENT] Bootstrap started
    [THE_LAST_SHIFT][CLIENT] [1/3] Shared modules loaded
