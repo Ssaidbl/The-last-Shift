@@ -68,10 +68,8 @@ check("no extraction is a failure", outcome == "failure" and reason == "no_extra
 -- Data consistency.
 check("five objectives defined", #ids == 5)
 check("objectives per run fits the list", Shared.GameConfig.ObjectivesPerRun <= #ids)
-check(
-	"InteractionFeedback remote is declared",
-	Remotes:FindFirstChild("InteractionFeedback")?.IsA("RemoteEvent") == true
-)
+local feedbackRemote = Remotes:FindFirstChild("InteractionFeedback")
+check("InteractionFeedback remote is declared", feedbackRemote ~= nil and feedbackRemote:IsA("RemoteEvent"))
 check(
 	"InteractionFeedback is server-to-client",
 	table.find(Shared.RemoteContracts.ServerToClient, "InteractionFeedback") ~= nil

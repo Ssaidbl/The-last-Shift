@@ -421,7 +421,7 @@ local function setupReleaseExtraction(run: Run)
 	for leverIndex, position in MapService.getPoints("Lever") do
 		local lever = makeProp(`Palanca {leverIndex}`, position, Vector3.new(1, 4, 1))
 		table.insert(run.leverProps, lever)
-		connectPrompt(run, lever, id, `lever_{leverIndex}`, "pull", "Activar palanca", 0, function(player)
+		connectPrompt(run, lever, id, `lever_{leverIndex}`, "pull", "Activar palanca", 0, function()
 			if run.status[id].locked then
 				return "La salida sigue bloqueada: completa primero los otros objetivos."
 			end
