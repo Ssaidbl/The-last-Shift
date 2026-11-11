@@ -23,4 +23,4 @@ Sigue primero las solicitudes recientes del usuario, después el GDD y decisione
 
 ## Entrega
 
-Resume objetivo, archivos, decisiones, verificaciones, riesgos y rama/PR. Al terminar una unidad, solicita revisión con /codex:review --base main y atiende los hallazgos antes de pedir aprobación al usuario.
+Resume objetivo, archivos, decisiones, verificaciones, riesgos y rama/PR. Al terminar una unidad, pide revisión independiente de solo lectura con `codex review --base origin/main` después de `git fetch origin`, y atiende los hallazgos antes de pedir aprobación al usuario. En PowerShell usa `codex.cmd` si la política de scripts bloquea `codex`.

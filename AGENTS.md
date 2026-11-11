@@ -17,7 +17,7 @@
 
 - Ejecuta las verificaciones configuradas de build, formato y análisis estático.
 - Para cambios de juego, prueba en Studio, revisa consola y multiplayer cuando aplique; registra qué se ejecutó.
-- Pide revisión independiente con /codex:review --base main y resuelve hallazgos.
+- Pide revisión independiente con `codex review --base origin/main` y resuelve hallazgos. Antes, ejecuta `git fetch origin`; en PowerShell usa `codex.cmd` si la política de scripts bloquea `codex`.
 
 ## Convenciones
 
