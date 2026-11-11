@@ -14,6 +14,7 @@ Qué incluye:
 - **Contrato único de prototipo** (`vesper_prototype`), mostrado en el briefing sin selector.
 - **Graybox temporal de Complejo Vesper**, generado en código desde `src/server/Map/VesperLayout.luau`: seis zonas del GDD, sala de briefing, ruta principal y dos rutas de servicio. No requiere pasos manuales en Studio.
 - **Los cinco objetivos modulares del GDD** (`ObjectiveService`); cada run selecciona tres sin repetir. Las interacciones llegan por `RequestInteract` y se validan en servidor.
+- **Respuesta privada a cada interacción** (`InteractionFeedback`): de los ocho remotes declarados (los siete del GDD más este evento aprobado), el servidor devuelve el resultado y progreso actual solo al jugador solicitante; no transmite avisos individuales al equipo.
 - **Fin del run:** extracción (gana el equipo si al menos un jugador se extrae), derrota por equipo incapacitado o tiempo agotado, informe y limpieza.
 - **Entrada tardía y desconexiones:** quien entra durante la expedición la observa desde el lobby y juega la siguiente; quien se desconecta queda marcado y suelta lo que llevaba.
 - **Interfaz de cliente** (`HudController`): lobby, briefing, objetivos, equipo, extracción, espectador e informe.
@@ -52,8 +53,8 @@ Son los mismos pasos que `.github/workflows/ci.yml`. Desde la raíz del reposito
 
 ```text
 rojo build default.project.json --output build.rbxlx
-stylua --check src
-selene src
+stylua --check src tests
+selene src tests
 ```
 
 Resultado esperado: `Built project to build.rbxlx`, `stylua --check` sin salida y `selene` con `0 errors`, `0 warnings` y `0 parse errors`. `build.rbxlx` está en `.gitignore`. Para corregir el formato, ejecuta `stylua src`.
@@ -70,12 +71,12 @@ Resultado esperado: `Built project to build.rbxlx`, `stylua --check` sin salida 
    ```text
    [THE_LAST_SHIFT][SERVER] Bootstrap started
    [THE_LAST_SHIFT][SERVER] [1/3] Shared modules loaded (party size 1-5)
-   [THE_LAST_SHIFT][SERVER] [2/3] Verified 7 RemoteEvents in ReplicatedStorage.Remotes
+   [THE_LAST_SHIFT][SERVER] [2/3] Verified 8 RemoteEvents in ReplicatedStorage.Remotes
    [THE_LAST_SHIFT][SERVER] [3/3] GameStateService (state WAITING), MapService and MatchService initialized
    [THE_LAST_SHIFT][SERVER] Bootstrap complete in N ms
    [THE_LAST_SHIFT][CLIENT] Bootstrap started
    [THE_LAST_SHIFT][CLIENT] [1/3] Shared modules loaded
-   [THE_LAST_SHIFT][CLIENT] [2/3] Verified 7 RemoteEvents in ReplicatedStorage.Remotes
+   [THE_LAST_SHIFT][CLIENT] [2/3] Verified 8 RemoteEvents in ReplicatedStorage.Remotes
    [THE_LAST_SHIFT][CLIENT] [3/3] HudController and InteractionController initialized
    [THE_LAST_SHIFT][CLIENT] Bootstrap complete in N ms
    ```
@@ -90,7 +91,7 @@ Si Studio agota el tiempo de espera con la configuración predeterminada en Wind
 
 ### Pruebas
 
-- **Lógica:** `tests/MatchRules.spec.luau` no se ejecuta en CI, porque no hay runtime de Luau local. Tras sincronizar o abrir un `rojo build`, pega su contenido en la barra de comandos de Studio en modo edición; debe imprimir `[THE_LAST_SHIFT][TEST] MatchRules.spec PASS (24 checks)`.
+- **Lógica:** `tests/MatchRules.spec.luau` valida la selección de objetivos, reglas, mapa y contrato de remotos en Studio; CI revisa su formato y lint. Tras sincronizar o abrir un `rojo build`, pega su contenido en la barra de comandos de Studio en modo edición; debe imprimir `[THE_LAST_SHIFT][TEST] MatchRules.spec PASS (29 checks)`.
 - **Juego y multijugador:** sigue [`docs/playtests/SPRINT_2.md`](docs/playtests/SPRINT_2.md), que también registra los resultados de la última ejecución. Usa **Prueba → Servidor y clientes** con 1, 2 y 5 clientes. Para acelerar las pruebas, puedes bajar los tiempos de `Shared.Config.GameConfig` solo en la copia local, sin guardarla.
 
 ## Conexiones

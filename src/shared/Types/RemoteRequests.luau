@@ -44,4 +44,12 @@ export type MissionSnapshot = {
 
 export type MissionStateChanged = MissionSnapshot
 
+export type InteractionFeedback = {
+	result: "accepted" | "rejected",
+	message: string,
+	objectiveId: string?,
+	progress: string?,
+	complete: boolean?,
+}
+
 return table.freeze({})

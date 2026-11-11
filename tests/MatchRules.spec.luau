@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Shared = require(ReplicatedStorage:WaitForChild("Shared")) :: any
+local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Server = ServerScriptService:WaitForChild("Server")
 local MatchRules = require(Server.Logic.MatchRules) :: any
 local Layout = require(Server.Map.VesperLayout) :: any
@@ -67,6 +68,33 @@ check("no extraction is a failure", outcome == "failure" and reason == "no_extra
 -- Data consistency.
 check("five objectives defined", #ids == 5)
 check("objectives per run fits the list", Shared.GameConfig.ObjectivesPerRun <= #ids)
+check(
+	"InteractionFeedback remote is declared",
+	Remotes:FindFirstChild("InteractionFeedback")?.IsA("RemoteEvent") == true
+)
+check(
+	"InteractionFeedback is server-to-client",
+	table.find(Shared.RemoteContracts.ServerToClient, "InteractionFeedback") ~= nil
+)
+check(
+	"InteractionFeedback is not client-to-server",
+	table.find(Shared.RemoteContracts.ClientToServer, "InteractionFeedback") == nil
+)
+local remoteNames: { [string]: boolean } = {}
+local remotesAreUnique = true
+for _, direction in { Shared.RemoteContracts.ClientToServer, Shared.RemoteContracts.ServerToClient } do
+	for _, name in direction do
+		if remoteNames[name] then
+			remotesAreUnique = false
+		end
+		remoteNames[name] = true
+	end
+end
+check("remote names are unique across directions", remotesAreUnique)
+check(
+	"eight remotes are declared",
+	#Shared.RemoteContracts.ClientToServer + #Shared.RemoteContracts.ServerToClient == 8
+)
 local points = Layout.Points
 check("two fuse spots available", #points.Fuse >= 2)
 check("two panel spots available", #points.Panel >= 2)

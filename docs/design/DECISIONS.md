@@ -39,13 +39,14 @@
 
 - **Rojo layout (approved 10 November 2026):** keep `default.project.json` with `src/shared` → `ReplicatedStorage.Shared`, `src/server` → `ServerScriptService.Server` and `src/client` → `StarterPlayer.StarterPlayerScripts.Client`. The Rojo Starter v0.1 is a reference only. See [IMPORT_REVIEW.md](IMPORT_REVIEW.md).
 - **Remote contract (approved 10 November 2026):** the seven RemoteEvents of GDD §13 are declared in `default.project.json` under `ReplicatedStorage.Remotes`; their names and directions live in `Shared.Config.RemoteContracts`. Request types use the spelling `contractId`. See [IMPORT_REVIEW.md](IMPORT_REVIEW.md).
+- **Sprint 2 interaction response (approved by the user, 11 November 2026):** add `InteractionFeedback` as an eighth RemoteEvent (server→client). It sends the result and objective progress only to the player who requested `RequestInteract`; shared state continues through `MissionStateChanged`.
 
 ## Current repository configuration
 
 Recorded for reproducibility. This is the current implementation setup, not an approved product or design decision.
 
 - **Toolchain:** `foreman.toml` pins Rojo 7.7.1, StyLua 2.6.0 and Selene 0.32.0, as described in [ARCHITECTURE.md](ARCHITECTURE.md) §4.
-- **CI:** [`ci.yml`](../../.github/workflows/ci.yml) runs the Rojo build, `stylua --check src` and `selene src` on pull requests and pushes to `main`; it never publishes to Roblox.
+- **CI:** [`ci.yml`](../../.github/workflows/ci.yml) runs the Rojo build, `stylua --check src tests` and `selene src tests` on pull requests and pushes to `main`; it never publishes to Roblox.
 
 Process rules, including the user's approval of merges to `main` and of any publication, live in [AGENTS.md](../../AGENTS.md).
 
@@ -73,6 +74,9 @@ These are implementation details, not design or gameplay decisions. Revisit them
 - One fixed prototype contract, with no contract catalog, contract progress or persistence.
 - `BRIEFING → INSERTION` after 30 seconds.
 - A temporary graybox map and the GDD section 4 objectives, three of five per run, with no El Eco and no final art.
+- A player who dies or disconnects sits out the current expedition; if everyone is out, the expedition fails. Rejoining participates in the next expedition.
+- The five prototype objective mechanics in the plan are approved: fuses and panels, sustained tape recovery, a three-sensor sequence, slowed sample transport and paired levers. Objective details are listed below.
+- Use `RequestInteract` for client intent, validate on the server, and return a private `InteractionFeedback` event with errors or current progress.
 
 ### Implementation choices (not design decisions)
 
@@ -105,8 +109,9 @@ These are implementation details, not design or gameplay decisions. Revisit them
   - The client sends `RequestInteract(interactionId, actionId)`. ProximityPrompts are presentation only: they carry the IDs as attributes, and their settings are not trusted.
   - The server checks that the ID belongs to the current run's allowlist and that the action matches, then validates phase, party membership, living state, cooldown, distance (`InteractionMaxDistance` plus the prop's size), line of sight (raycast) and item state.
   - For hold actions it checks the hold time, measured from the prompt's replicated hold events.
-  - Malformed, unknown or stale requests are dropped without a log line.
-- **Snapshots:** `MissionStateChanged` carries a small, server-built `MissionSnapshot`: phase, phase end time, player count, contract ID, party statuses and carried item, objective progress, outcome and duration. It is broadcast on every change and sent to each player when they join. A rejected request gets a snapshot with a `notice` sent only to that player. The `runId` stays on the server.
+  - Malformed payloads are dropped without a log line. Well-formed, unknown, stale or cooling-down requests are rate-limited; no client-provided text is echoed.
+- **Interaction response:** `InteractionFeedback` is sent with `FireClient` only to the player who made `RequestInteract`. It returns accepted/rejected, a server-authored message and current objective progress. Malformed payloads and rate-limited requests are silently dropped.
+- **Snapshots:** `MissionStateChanged` carries a small, server-built `MissionSnapshot`: phase, phase end time, player count, contract ID, party statuses and carried item, objective progress, outcome and duration. It is broadcast on every change and sent to each player when they join. A rejected start request gets a snapshot with a `notice` sent only to that player. The `runId` stays on the server.
 - **Map:** the graybox is built in code by `MapService` from `Map/VesperLayout.luau`, because `.rbxmx` files are git-ignored and the map must be versioned and regenerable. It includes one lobby spawn and the exit zone. Replace it when real map assets exist.
 - **Not in Sprint 2:** El Eco, `RequestUseItem`, `RequestNoiseAction`, `RequestContractClaim` and `MonsterCue` (wired later), inventory, rewards, analytics events, persistence, first-person camera and final presentation. `Players.MaxPlayers` in the place settings is not in the repository; the server only refuses a start with more than five players.
 

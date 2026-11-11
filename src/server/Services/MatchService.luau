@@ -53,6 +53,7 @@ type Run = {
 local run: Run? = nil
 local lastStartRequestAt: { [Player]: number } = {}
 local missionStateChanged: RemoteEvent? = nil
+local interactionFeedback: RemoteEvent? = nil
 
 local function findMember(player: Player): Member?
 	if run then
@@ -264,7 +265,11 @@ local function beginActive()
 				and member ~= nil
 				and member.status == "active"
 		end,
-		notify = notify,
+		feedback = function(player: Player, response: RemoteRequests.InteractionFeedback)
+			if player.Parent == Players then
+				assert(interactionFeedback, "MatchService.init was not called"):FireClient(player, response)
+			end
+		end,
 		onChanged = function()
 			if run == current then
 				broadcast()
@@ -457,6 +462,7 @@ local MatchService = {}
 function MatchService.init(remotesFolder: Folder)
 	assert(missionStateChanged == nil, "MatchService.init called twice")
 	missionStateChanged = Shared.getRemoteEvent(remotesFolder, "MissionStateChanged")
+	interactionFeedback = Shared.getRemoteEvent(remotesFolder, "InteractionFeedback")
 	Shared.getRemoteEvent(remotesFolder, "RequestStartExpedition").OnServerEvent:Connect(onRequestStart)
 	Shared.getRemoteEvent(remotesFolder, "RequestInteract").OnServerEvent:Connect(ObjectiveService.handleInteract)
 	Players.PlayerAdded:Connect(onPlayerAdded)
@@ -493,3 +499,4 @@ function MatchService.getContext(): MatchContext?
 end
 
 return table.freeze(MatchService)
+

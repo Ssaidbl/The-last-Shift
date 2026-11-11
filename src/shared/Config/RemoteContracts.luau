@@ -12,6 +12,7 @@ return table.freeze({
 	}),
 	ServerToClient = table.freeze({
 		"MissionStateChanged",
+		"InteractionFeedback",
 		"MonsterCue",
 	}),
 })

@@ -30,7 +30,7 @@ local HOLD_REQUEST_WINDOW_SECONDS = 2
 
 export type Hooks = {
 	canInteract: (player: Player) -> boolean,
-	notify: (player: Player, message: string) -> (),
+	feedback: (player: Player, response: RemoteRequests.InteractionFeedback) -> (),
 	onChanged: () -> (),
 	onAllComplete: () -> (),
 }
@@ -48,9 +48,10 @@ type Status = { progress: string, complete: boolean, locked: boolean }
 type Interaction = {
 	prop: BasePart,
 	prompt: ProximityPrompt,
+	objectiveId: string,
 	actionId: string,
 	holdSeconds: number,
-	handler: (player: Player) -> (),
+	handler: (player: Player) -> string?,
 }
 
 type Run = {
@@ -98,21 +99,21 @@ local function makeProp(name: string, position: Vector3, size: Vector3): BasePar
 	return prop
 end
 
--- Server checks every interaction must pass. Returns true when `player` may act on `prop` now.
-local function validate(run: Run, player: Player, prop: BasePart): boolean
+-- Server checks every interaction must pass. Returns a player-facing reason when it cannot proceed.
+local function validate(run: Run, player: Player, prop: BasePart): string?
 	if current ~= run or not run.hooks.canInteract(player) then
-		return false
+		return "No puedes interactuar en este momento."
 	end
 
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	if not (root and humanoid and humanoid.Health > 0) then
-		return false
+		return "Tu personaje no está disponible para interactuar."
 	end
 	-- Margin for the prop's own half-size, since prompts measure to the prop surface.
 	if (root.Position - prop.Position).Magnitude > Config.InteractionMaxDistance + prop.Size.Magnitude / 2 then
-		return false
+		return "Acércate más para interactuar."
 	end
 
 	local ignore: { Instance } = { prop }
@@ -125,18 +126,22 @@ local function validate(run: Run, player: Player, prop: BasePart): boolean
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = ignore
 	local origin = root.Position + Vector3.new(0, 1.5, 0)
-	return Workspace:Raycast(origin, prop.Position - origin, params) == nil
+	if Workspace:Raycast(origin, prop.Position - origin, params) ~= nil then
+		return "Necesitas ver el objeto para interactuar."
+	end
+	return nil
 end
 
 -- Registers an allowlisted interaction for this run and shows its prompt. The client only reports the IDs.
 local function connectPrompt(
 	run: Run,
 	prop: BasePart,
+	objectiveId: string,
 	interactionId: string,
 	actionId: string,
 	actionText: string,
 	holdSeconds: number,
-	handler: (player: Player) -> ()
+	handler: (player: Player) -> string?
 )
 	assert(run.interactions[interactionId] == nil, `duplicate interaction {interactionId}`)
 	local prompt = Instance.new("ProximityPrompt")
@@ -148,8 +153,14 @@ local function connectPrompt(
 	prompt:SetAttribute("InteractionId", interactionId)
 	prompt:SetAttribute("ActionId", actionId)
 	prompt.Parent = prop
-	run.interactions[interactionId] =
-		{ prop = prop, prompt = prompt, actionId = actionId, holdSeconds = holdSeconds, handler = handler }
+	run.interactions[interactionId] = {
+		prop = prop,
+		prompt = prompt,
+		objectiveId = objectiveId,
+		actionId = actionId,
+		holdSeconds = holdSeconds,
+		handler = handler,
+	}
 	if holdSeconds > 0 then
 		-- Hold timing is measured on the server from the prompt's own replicated hold events.
 		table.insert(
@@ -220,10 +231,9 @@ local function complete(run: Run, id: string, progress: string)
 	changed(run)
 end
 
-local function pickUp(run: Run, player: Player, prop: BasePart, kind: "fuse" | "sample")
+local function pickUp(run: Run, player: Player, prop: BasePart, kind: "fuse" | "sample"): string?
 	if run.carrying[player] then
-		run.hooks.notify(player, "Ya llevas un objeto: entrégalo antes de recoger otro.")
-		return
+		return "Ya llevas un objeto: entrégalo antes de recoger otro."
 	end
 	local carry: Carry = { kind = kind, name = prop.Name, prop = prop }
 	if kind == "sample" then
@@ -237,6 +247,7 @@ local function pickUp(run: Run, player: Player, prop: BasePart, kind: "fuse" | "
 	run.carrying[player] = carry
 	setPropVisible(prop, false)
 	changed(run)
+	return nil
 end
 
 -- Removes the carried item from `player` without returning it to the world.
@@ -256,8 +267,8 @@ local function setupRestorePower(run: Run, random: Random)
 	setProgress(run, id, `0/{PANEL_COUNT} paneles`)
 	for index, position in MatchRules.pick(MapService.getPoints("Fuse"), PANEL_COUNT, random) do
 		local fuse = makeProp("Fusible", position, Vector3.new(1, 2, 1))
-		connectPrompt(run, fuse, `fuse_{index}`, "pickup", "Recoger", 0, function(player)
-			pickUp(run, player, fuse, "fuse")
+		connectPrompt(run, fuse, id, `fuse_{index}`, "pickup", "Recoger", 0, function(player)
+			return pickUp(run, player, fuse, "fuse")
 		end)
 	end
 	for index, position in MatchRules.pick(MapService.getPoints("Panel"), PANEL_COUNT, random) do
@@ -265,6 +276,7 @@ local function setupRestorePower(run: Run, random: Random)
 		connectPrompt(
 			run,
 			panel,
+			id,
 			`panel_{index}`,
 			"install",
 			"Instalar fusible",
@@ -272,8 +284,7 @@ local function setupRestorePower(run: Run, random: Random)
 			function(player)
 				local carry = run.carrying[player]
 				if not (carry and carry.kind == "fuse") then
-					run.hooks.notify(player, "Necesitas un fusible para activar este panel.")
-					return
+					return "Necesitas un fusible para activar este panel."
 				end
 				consume(run, player)
 				carry.prop:Destroy()
@@ -287,6 +298,7 @@ local function setupRestorePower(run: Run, random: Random)
 					setProgress(run, id, `{run.activePanels}/{PANEL_COUNT} paneles`)
 					changed(run)
 				end
+				return nil
 			end
 		)
 	end
@@ -297,9 +309,10 @@ local function setupRecoverTape(run: Run, random: Random)
 	setProgress(run, id, "Cinta sin recuperar")
 	local position = MatchRules.pick(MapService.getPoints("Tape"), 1, random)[1]
 	local tape = makeProp("Cinta de registro", position, Vector3.new(1.5, 1, 1))
-	connectPrompt(run, tape, "tape", "extract", "Extraer grabación", Config.TapeHoldSeconds, function()
+	connectPrompt(run, tape, id, "tape", "extract", "Extraer grabación", Config.TapeHoldSeconds, function()
 		tape:Destroy()
 		complete(run, id, "Grabación recuperada")
+		return nil
 	end)
 end
 
@@ -335,7 +348,7 @@ local function setupCalibrateSensors(run: Run, random: Random)
 	for sensorIndex, position in positions do
 		local sensor = makeProp(`Sensor {labels[sensorIndex]}`, position, Vector3.new(2, 3, 2))
 		table.insert(run.sensorProps, sensor)
-		connectPrompt(run, sensor, `sensor_{sensorIndex}`, "align", "Alinear sensor", 0, function(player)
+		connectPrompt(run, sensor, id, `sensor_{sensorIndex}`, "align", "Alinear sensor", 0, function()
 			local progress = MatchRules.sensorStep(run.sensorOrder, run.sensorProgress, sensorIndex)
 			if progress == 0 then
 				run.sensorProgress = 0
@@ -351,9 +364,8 @@ local function setupCalibrateSensors(run: Run, random: Random)
 					end
 				end)
 				setProgress(run, id, `0/{#positions} sensores`)
-				run.hooks.notify(player, "Secuencia incorrecta: la calibración se reinicia.")
 				changed(run)
-				return
+				return "Secuencia incorrecta: la calibración se reinicia."
 			end
 			run.sensorProgress = progress
 			sensor.Color = DONE_COLOR
@@ -365,6 +377,7 @@ local function setupCalibrateSensors(run: Run, random: Random)
 				setProgress(run, id, `{progress}/{#positions} sensores`)
 				changed(run)
 			end
+			return nil
 		end)
 	end
 end
@@ -374,20 +387,23 @@ local function setupSecureSample(run: Run, random: Random)
 	setProgress(run, id, "Contenedor sin asegurar")
 	local position = MatchRules.pick(MapService.getPoints("Sample"), 1, random)[1]
 	local container = makeProp("Contenedor de muestra", position, Vector3.new(2, 2, 2))
-	connectPrompt(run, container, "sample", "pickup", "Recoger", 0, function(player)
-		pickUp(run, player, container, "sample")
+	connectPrompt(run, container, id, "sample", "pickup", "Recoger", 0, function(player)
+		local errorMessage = pickUp(run, player, container, "sample")
+		if errorMessage then
+			return errorMessage
+		end
 		if run.carrying[player] then
 			setProgress(run, id, `En manos de {player.DisplayName}`)
 			changed(run)
 		end
+		return nil
 	end)
 	local lock = makeProp("Esclusa de muestras", MapService.getPoints("SampleLock")[1], Vector3.new(4, 3, 4))
 	lock.Color = LOCKED_COLOR
-	connectPrompt(run, lock, "sample_lock", "deposit", "Depositar muestra", 0, function(player)
+	connectPrompt(run, lock, id, "sample_lock", "deposit", "Depositar muestra", 0, function(player)
 		local carry = run.carrying[player]
 		if not (carry and carry.kind == "sample") then
-			run.hooks.notify(player, "Trae el contenedor de muestra para depositarlo aquí.")
-			return
+			return "Trae el contenedor de muestra para depositarlo aquí."
 		end
 		consume(run, player)
 		carry.prop:Destroy()
@@ -395,6 +411,7 @@ local function setupSecureSample(run: Run, random: Random)
 		local prompt = lock:FindFirstChildOfClass("ProximityPrompt") :: ProximityPrompt
 		prompt.Enabled = false
 		complete(run, id, "Muestra asegurada")
+		return nil
 	end)
 end
 
@@ -404,10 +421,9 @@ local function setupReleaseExtraction(run: Run)
 	for leverIndex, position in MapService.getPoints("Lever") do
 		local lever = makeProp(`Palanca {leverIndex}`, position, Vector3.new(1, 4, 1))
 		table.insert(run.leverProps, lever)
-		connectPrompt(run, lever, `lever_{leverIndex}`, "pull", "Activar palanca", 0, function(player)
+		connectPrompt(run, lever, id, `lever_{leverIndex}`, "pull", "Activar palanca", 0, function(player)
 			if run.status[id].locked then
-				run.hooks.notify(player, "La salida sigue bloqueada: completa primero los otros objetivos.")
-				return
+				return "La salida sigue bloqueada: completa primero los otros objetivos."
 			end
 			local activatedAt = os.clock()
 			run.leverTimes[leverIndex] = activatedAt
@@ -416,7 +432,7 @@ local function setupReleaseExtraction(run: Run)
 			prompt.Enabled = false
 			if MatchRules.leversComplete(run.leverTimes, LEVER_COUNT, Config.LeverWindowSeconds) then
 				complete(run, id, `{LEVER_COUNT}/{LEVER_COUNT} palancas`)
-				return
+				return nil
 			end
 			local active = 0
 			for index = 1, LEVER_COUNT do
@@ -442,6 +458,7 @@ local function setupReleaseExtraction(run: Run)
 					changed(run)
 				end
 			end)
+			return nil
 		end)
 	end
 end
@@ -488,8 +505,29 @@ function ObjectiveService.start(random: Random, hooks: Hooks)
 	refreshLocks(run)
 end
 
--- RequestInteract handler (GDD section 13). Malformed, unknown, stale or cooling-down requests are dropped silently,
--- so a client cannot flood the output.
+local function respond(
+	run: Run,
+	player: Player,
+	interaction: Interaction?,
+	result: "accepted" | "rejected",
+	message: string
+)
+	if player.Parent ~= Players then
+		return
+	end
+	local objectiveId = interaction and interaction.objectiveId
+	local status = objectiveId and run.status[objectiveId]
+	run.hooks.feedback(player, {
+		result = result,
+		message = message,
+		objectiveId = objectiveId,
+		progress = status and status.progress,
+		complete = status and status.complete,
+	})
+end
+
+-- RequestInteract handler (GDD section 13). Malformed payloads are dropped; recognized actions receive a
+-- player-only response, while per-player cooldown prevents a client from flooding even its own feedback stream.
 function ObjectiveService.handleInteract(player: Player, ...: unknown)
 	local run = current
 	if not run or select("#", ...) ~= 2 then
@@ -502,10 +540,6 @@ function ObjectiveService.handleInteract(player: Player, ...: unknown)
 	if #interactionId > 32 or #actionId > 16 then
 		return
 	end
-	local interaction = run.interactions[interactionId]
-	if not interaction or interaction.actionId ~= actionId or not interaction.prompt.Enabled then
-		return
-	end
 
 	local now = os.clock()
 	local last = run.lastAttemptAt[player]
@@ -514,23 +548,46 @@ function ObjectiveService.handleInteract(player: Player, ...: unknown)
 	end
 	run.lastAttemptAt[player] = now
 
+	local interaction = run.interactions[interactionId]
+	if not interaction then
+		respond(run, player, nil, "rejected", "Esta interacción ya no está disponible.")
+		return
+	end
+	if interaction.actionId ~= actionId then
+		respond(run, player, nil, "rejected", "La acción solicitada no es válida.")
+		return
+	end
+	if not interaction.prompt.Enabled then
+		respond(run, player, interaction, "rejected", "Esta interacción ya está completada o no está disponible.")
+		return
+	end
+
 	if interaction.holdSeconds > 0 then
 		-- One uninterrupted hold, consumed by one request that arrives shortly after it completes.
 		local hold = run.holdStartedAt[player]
 		run.holdStartedAt[player] = nil
 		if not (hold and hold.interactionId == interactionId) then
+			respond(run, player, interaction, "rejected", "Mantén pulsado hasta completar la interacción.")
 			return
 		end
 		local completedAt = hold.at + interaction.holdSeconds - HOLD_TOLERANCE_SECONDS
 		local heldUntil = hold.endedAt or now
 		if heldUntil < completedAt or now - completedAt > HOLD_REQUEST_WINDOW_SECONDS then
+			respond(run, player, interaction, "rejected", "La pulsación no se completó. Inténtalo de nuevo.")
 			return
 		end
 	end
 
-	if validate(run, player, interaction.prop) then
-		interaction.handler(player)
+	local rejection = validate(run, player, interaction.prop)
+	if rejection then
+		respond(run, player, interaction, "rejected", rejection)
+		return
 	end
+
+	local handlerMessage = interaction.handler(player)
+	local status = run.status[interaction.objectiveId]
+	local message = handlerMessage or if status.complete then "Objetivo completado." else `Progreso: {status.progress}.`
+	respond(run, player, interaction, if handlerMessage then "rejected" else "accepted", message)
 end
 
 function ObjectiveService.getSelected(): { string }
