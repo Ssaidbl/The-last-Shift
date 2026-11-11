@@ -19,7 +19,7 @@ Las decisiones aprobadas y las elecciones temporales de implementación están e
 
 ## Inicio
 
-1. El repositorio privado Ssaidbl/The-last-Shift ya está creado; conecta este proyecto local con él.
+1. El código vive en el repositorio privado `Ssaidbl/The-last-Shift`. En una instalación nueva, clónalo con `git clone https://github.com/Ssaidbl/The-last-Shift.git`; si ya tienes un checkout, comprueba con `git remote -v` que `origin` apunte a esa URL.
 2. Consultar el GDD v1.2, la arquitectura y la revisión del Starter en `docs/design/`.
 3. Instalar Foreman y las herramientas fijadas (ver *Herramientas*).
 4. Compilar y revisar formato y lint (ver *Build, formato y lint*).

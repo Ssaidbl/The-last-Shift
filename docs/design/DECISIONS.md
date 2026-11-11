@@ -1,6 +1,6 @@
 # THE LAST SHIFT — Decision Log v1.2
 
-> Canonical path: `docs/design/DECISIONS.md`. GDD v1.2 (S0-05) calls this log `docs/DECISIONS.md`; both names refer to this file. Do not create a second log.
+> Canonical path: `docs/design/DECISIONS.md`, as defined in [ARCHITECTURE.md](ARCHITECTURE.md) §4. GDD v1.2 (S0-05) refers to `docs/DECISIONS.md`, a shortened and inconsistent path; no file exists there. Do not create or duplicate the log elsewhere.
 
 ## Approved decisions
 
