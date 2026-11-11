@@ -1,1 +1,83 @@
--- Server entry point for THE LAST SHIFT. Service initialization is scheduled for S0-04.
+--!strict
+
+-- Server bootstrap for THE LAST SHIFT (GDD v1.2 S0-04, ARCHITECTURE.md section 6).
+-- Runs each step once, in a fixed order, and stops with a clear message if the place is misconfigured.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local LOG_PREFIX = "[THE_LAST_SHIFT][SERVER]"
+
+type RemoteContracts = {
+	FolderName: string,
+	ClientToServer: { string },
+	ServerToClient: { string },
+}
+
+local function fail(message: string)
+	error(`{LOG_PREFIX} Bootstrap failed: {message}`, 0)
+end
+
+local function requireModule(parent: Instance, name: string): any
+	local module = parent:FindFirstChild(name)
+	if not (module and module:IsA("ModuleScript")) then
+		fail(`ModuleScript {parent:GetFullName()}.{name} is missing; check the Rojo sync`)
+	end
+	return require(module :: ModuleScript)
+end
+
+-- Step 1: configuration and type modules.
+local function loadSharedModules(): any
+	local Shared = requireModule(ReplicatedStorage, "Shared")
+	local sharedModule = ReplicatedStorage:FindFirstChild("Shared") :: ModuleScript
+	local typesFolder = sharedModule:FindFirstChild("Types")
+	if not typesFolder then
+		fail(`{sharedModule:GetFullName()}.Types is missing; check the Rojo sync`)
+	end
+	requireModule(typesFolder :: Instance, "ExpeditionTypes")
+	requireModule(typesFolder :: Instance, "RemoteRequests")
+	return Shared
+end
+
+-- Step 2: RemoteEvents are declared in default.project.json; the server verifies them and never creates them.
+local function verifyRemotes(contracts: RemoteContracts): number
+	local folder = ReplicatedStorage:FindFirstChild(contracts.FolderName)
+	if not (folder and folder:IsA("Folder")) then
+		fail(`Folder ReplicatedStorage.{contracts.FolderName} is missing; check default.project.json and the Rojo sync`)
+	end
+
+	local problems = {}
+	local verified = 0
+	for _, names in { contracts.ClientToServer, contracts.ServerToClient } do
+		for _, name in names do
+			local remote = (folder :: Folder):FindFirstChild(name)
+			if remote == nil then
+				table.insert(problems, `{name} is missing`)
+			elseif not remote:IsA("RemoteEvent") then
+				table.insert(problems, `{name} is a {remote.ClassName}, expected RemoteEvent`)
+			else
+				verified += 1
+			end
+		end
+	end
+
+	if #problems > 0 then
+		fail(`ReplicatedStorage.{contracts.FolderName}: {table.concat(problems, "; ")}`)
+	end
+	return verified
+end
+
+local startedAt = os.clock()
+print(`{LOG_PREFIX} Bootstrap started`)
+
+local Shared = loadSharedModules()
+print(
+	`{LOG_PREFIX} [1/3] Shared modules loaded (party size {Shared.GameConfig.MinPlayers}-{Shared.GameConfig.MaxPlayers})`
+)
+
+local remoteCount = verifyRemotes(Shared.RemoteContracts)
+print(`{LOG_PREFIX} [2/3] Verified {remoteCount} RemoteEvents in ReplicatedStorage.{Shared.RemoteContracts.FolderName}`)
+
+-- Step 3: services. None exist in Sprint 0; each is added here, in dependency order, when its sprint begins.
+print(`{LOG_PREFIX} [3/3] No services registered in Sprint 0`)
+
+print(`{LOG_PREFIX} Bootstrap complete in {math.round((os.clock() - startedAt) * 1000)} ms`)
