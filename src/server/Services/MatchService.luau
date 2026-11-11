@@ -499,4 +499,3 @@ function MatchService.getContext(): MatchContext?
 end
 
 return table.freeze(MatchService)
-
