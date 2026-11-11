@@ -20,7 +20,7 @@
 - [x] Verificadas las herramientas locales del Sprint 0: Foreman 1.7.0, Rojo 7.7.1, StyLua 2.6.0 y Selene 0.32.0.
 - [x] Crear y verificar el repositorio privado Ssaidbl/The-last-Shift en GitHub.
 - [x] Checkout local conectado: `origin` apunta a https://github.com/Ssaidbl/The-last-Shift.git y `git ls-remote origin` responde.
-- [ ] Protección de main (PR y CI obligatorios, sin force-push): no verificada; revisarla en GitHub > Settings > Branches.
+- [ ] Protección de main: no hay regla clásica ni ruleset configurados (verificado en Settings > Branches y Rulesets). GitHub advierte que un ruleset no se aplicaría a este repositorio privado sin GitHub Team; las protecciones clásicas para repositorios privados requieren Pro, Team o Enterprise. [Documentación de ramas protegidas](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches).
 - [x] Crear en GitHub los issues iniciales #1–#4.
 - [x] Importados GDD v1.2, arquitectura, decisiones y Codex Master Brief en docs/design/; se conservaron los originales.
 - [x] Aprobado conservar el proyecto Rojo actual y consultar el Starter v0.1 como referencia.
@@ -28,7 +28,8 @@
 - [x] Confirmado `default.project.json` como mapa ejecutable usado por el build de CI.
 - [x] [CI #16](https://github.com/Ssaidbl/The-last-Shift/actions/runs/42922309269) pasó el build de Rojo, StyLua y Selene para el commit `3964414` del PR #6, después de la importación documental.
 - [x] Prueba manual de S0-04 en Studio (10 de noviembre de 2026, ejecutada en la sesión de ChatGPT/Codex mediante Studio MCP, revisando Output): Baseplate temporal `Place1` conectado a Rojo y Play simple. Los arranques de servidor y cliente terminaron y cada uno verificó los siete RemoteEvents de `ReplicatedStorage.Remotes`. También apareció el aviso de Studio `ContentId ... Asset type does not match requested type – Studio`, que no viene del proyecto. El lugar no se guardó ni se publicó.
-- [ ] Revisar los PR #5–#8; están abiertos en borrador. El PR #7 está apilado sobre #6 y el PR #8 sobre #7. CI (`.github/workflows/ci.yml`) solo se dispara para PRs cuyo destino sea `main`, así que no hay ejecución automática para los PR apilados; antes de integrar, confirma CI en un PR final dirigido a `main`. El usuario aprueba los merges.
+- [x] PR #5–#7 revisados y fusionados a `main` el 11 de noviembre de 2026. Pasaron CI: PR #5 (run #15), PR #6 (run #17) y PR #7 (run #20); también pasó CI del merge de PR #7 en `main` (run #21).
+- [ ] PR #8 (S0-05) permanece abierto en borrador y dirigido a `main`. Confirmar CI para su head actualizado antes de fusionar; luego revisar y aprobar el merge.
 
 ## Producción
 
