@@ -1,5 +1,7 @@
 # THE LAST SHIFT — Decision Log v1.2
 
+> Canonical path: `docs/design/DECISIONS.md`. GDD v1.2 (S0-05) calls this log `docs/DECISIONS.md`; both names refer to this file. Do not create a second log.
+
 ## Approved decisions
 
 - **Genre / identity:** cinematic, realistic-styled psychological horror.
@@ -32,6 +34,23 @@
 - Second map, additional creatures, and chapter DLC.
 - Paid randomized items.
 - Paid consumables that affect survival or difficulty.
+
+## Approved technical decisions
+
+- **Rojo layout (approved 10 November 2026):** keep `default.project.json` with `src/shared` → `ReplicatedStorage.Shared`, `src/server` → `ServerScriptService.Server` and `src/client` → `StarterPlayer.StarterPlayerScripts.Client`. The Rojo Starter v0.1 is a reference only. See [IMPORT_REVIEW.md](IMPORT_REVIEW.md).
+- **Remote contract (approved 10 November 2026):** the seven RemoteEvents of GDD §13 are declared in `default.project.json` under `ReplicatedStorage.Remotes`; their names and directions live in `Shared.Config.RemoteContracts`. Request types use the spelling `contractId`. See [IMPORT_REVIEW.md](IMPORT_REVIEW.md).
+- **Toolchain and CI:** `foreman.toml` pins Rojo 7.7.1, StyLua 2.6.0 and Selene 0.32.0 ([ARCHITECTURE.md](ARCHITECTURE.md) §4). CI runs the Rojo build, `stylua --check src` and `selene src` on pull requests and pushes to `main`; it never publishes to Roblox.
+- **Approvals:** merges to `main` and any publication of places or assets require the user's explicit approval ([AGENTS.md](../../AGENTS.md)).
+
+## Temporary implementation choices (Sprint 0)
+
+These are implementation details, not design or gameplay decisions. Revisit them when the related system is built, and record any change here first, as the change-control rule below requires.
+
+- **S0-04 remote check:** the server bootstrap verifies the declared RemoteEvents and stops with `Bootstrap failed` if one is missing or has the wrong class; it does not create them at runtime, so `default.project.json` stays the single declaration.
+- **No service or controller loader yet:** both bootstraps reserve step 3 for services and controllers. Their initialization and dependency-injection API will be defined with the first service in Sprint 1.
+- **Boot steps 4–5 pending:** loading profiles (`ProfileService`) and starting the session as `WAITING` (`GameStateService`) from [ARCHITECTURE.md](ARCHITECTURE.md) §6 wait until those services exist.
+- **Client wait limit:** the client waits at most 10 seconds in total (`WAIT_TIMEOUT_SECONDS`) for `Shared` and the remotes, then fails with a clear message.
+- **Log prefix:** bootstrap logs use `[THE_LAST_SHIFT][SERVER]` and `[THE_LAST_SHIFT][CLIENT]`.
 
 ## Change-control rule
 
