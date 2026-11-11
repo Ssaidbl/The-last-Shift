@@ -43,6 +43,12 @@ Copias locales `work/s2_studio_test.rbxlx` (código anterior a `RequestInteract`
 | 5 clientes, run 1 | 5 | 2 (5 inicios simultáneos: un `BRIEFING`, 4 rechazos), 4 (5 puntos de inserción), 10 parcial, 12 (P4 expulsado), 9 (`time`), 14 | Pasa |
 | 5 clientes, run 2 | 4 | 5, 7 (3 de 4 extraídos, uno no: éxito; todos ven el mismo informe) | Pasa |
 
+Tras la revisión de Codex (copia `work/s2_studio_test3.rbxlx`, 1 cliente, ventana en primer plano):
+
+- Pulsación sostenida completa en la cinta: aceptada. El servidor registró `HoldBegan`, `HoldEnded`, `Triggered` y `Request` en ese orden.
+- Soltar 1 s antes y falsificar la solicitud: rechazada.
+- Pulsar 0,3 s y enviar la solicitud cuando la pulsación ya habría terminado: rechazada.
+
 La Salida del servidor no mostró errores del proyecto. Los únicos errores fueron del propio arnés de pruebas (`AssistantCommand`) y avisos de Studio sin el prefijo `[THE_LAST_SHIFT]`.
 
 ### Límites y casos no verificados
@@ -55,4 +61,5 @@ La Salida del servidor no mostró errores del proyecto. Los únicos errores fuer
   - Derrota por tiempo en la fase `EXTRACTION` con varios clientes (solo en solitario).
   - Desconexión de un portador con varios clientes (solo se probó su muerte en solitario).
   - Rendimiento en móvil.
+  - Caída o desconexión de un miembro durante `INSERTION` (corregida tras la revisión de Codex). En solitario y con los clientes ya cargados, la inserción termina en el mismo instante, así que el caso no se pudo provocar.
 - Los runs de 2 y 5 clientes usaron tiempos acortados; el briefing de 30 s real solo se observó en solitario.
