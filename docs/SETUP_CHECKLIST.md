@@ -6,7 +6,7 @@
 - [x] Preservados work/ y outputs/; no se reemplazó contenido previo.
 - [x] Preparados README, CLAUDE.md, AGENTS.md, Rojo mínimo, reglas de trabajo, checklist, CI y los issues iniciales.
 - [x] Añadido e instalado el plugin oficial OpenAI Codex para Claude Code (codex@openai-codex 1.0.6); aparece habilitado.
-- [x] Confirmado Claude Code 2.1.317 instalado. Node.js no estaba en el PATH del sistema; el 10 de noviembre de 2026 se instaló con winget y `node -v` responde v26.13.0.
+- [x] Confirmado Claude Code 2.1.317 instalado. `node -v` responde v26.13.0.
 - [x] Confirmado Roblox Studio instalado en Windows.
 
 ## Pendiente en tu equipo o cuenta
