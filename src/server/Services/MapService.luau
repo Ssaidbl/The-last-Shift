@@ -15,6 +15,7 @@ local MODEL_NAME = "VesperComplex"
 local model: Model? = nil
 local propsFolder: Folder? = nil
 local exitPart: Part? = nil
+local exitGate: Part? = nil
 
 local function makePart(name: string, size: Vector3, cframe: CFrame, color: Color3, parent: Instance): Part
 	local part = Instance.new("Part")
@@ -146,6 +147,17 @@ function MapService.build()
 	makeLabel("Salida", Layout.ExitZone.center + Vector3.new(0, 5, 0), root)
 	exitPart = exit
 
+	-- Physical barrier keeps the extraction volume inaccessible until the server opens the exit.
+	local gate = makePart(
+		"ExitGate",
+		Vector3.new(Layout.ServiceAccessWidth, Layout.WallHeight, Layout.WallThickness),
+		CFrame.new(0, Layout.WallHeight / 2, Layout.ExitGateZ),
+		WALL_COLOR,
+		root
+	)
+	gate.Material = Enum.Material.Metal
+	exitGate = gate
+
 	local props = Instance.new("Folder")
 	props.Name = "RunProps"
 	props.Parent = root
@@ -181,14 +193,22 @@ end
 
 function MapService.setExitOpen(open: boolean)
 	local exit = assert(exitPart, "MapService.build was not called")
+	local gate = assert(exitGate, "MapService.build was not called")
 	exit.Transparency = if open then 0.6 else 1
+	gate.CanCollide = not open
+	gate.Transparency = if open then 0.6 else 0
 end
 
-function MapService.isInExitZone(position: Vector3): boolean
+function MapService.isInsideExitVolume(position: Vector3): boolean
 	local exit = assert(exitPart, "MapService.build was not called")
 	local relative = exit.CFrame:PointToObjectSpace(position)
 	local half = exit.Size / 2
 	return math.abs(relative.X) <= half.X and math.abs(relative.Y) <= half.Y and math.abs(relative.Z) <= half.Z
+end
+
+function MapService.isInExitZone(position: Vector3): boolean
+	local gate = assert(exitGate, "MapService.build was not called")
+	return not gate.CanCollide and MapService.isInsideExitVolume(position)
 end
 
 return table.freeze(MapService)

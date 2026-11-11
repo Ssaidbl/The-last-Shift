@@ -27,6 +27,11 @@ Guía para repetir las pruebas y registro de la última ejecución. Nunca uses e
 | 12 | Desconexión durante el run | Miembro `disconnected`; el run sigue |
 | 13 | Entrada tardía durante el run | Recibe el estado, observa desde el lobby y entra en el siguiente grupo |
 | 14 | Limpieza | Tras `RESULTS`, `WAITING` sin objetos del run anterior y con la salida cerrada |
+| 15 | Permanecer en la zona de salida durante `ACTIVE` | La puerta física bloquea el acceso; un jugador ya dentro no se extrae al abrir la fase, debe salir y volver a entrar |
+| 16 | Activar otro sensor tras completar la calibración | Los prompts se desactivan y el progreso completado no retrocede |
+| 17 | Extraer el primer jugador de un grupo | El run continúa mientras haya otro miembro activo; termina cuando todos los que siguen activos se extraen o vence el tiempo |
+| 18 | Interrumpir una pulsación sostenida iniciando otra y luego recibir tarde el fin de la primera | La solicitud de la pulsación interrumpida se rechaza; no se acepta progreso sin mantener el prompt correcto |
+| 19 | Completar un paso de sensores y elegir después uno incorrecto | El progreso se reinicia y todos los prompts vuelven a estar disponibles para repetir la secuencia |
 
 ## Registro: 11 de noviembre de 2026 (Claude Code vía Studio MCP)
 
@@ -44,6 +49,12 @@ Copias locales `work/s2_studio_test.rbxlx` (código anterior a `RequestInteract`
 | 5 clientes, run 2 | 4 | 5, 7 (3 de 4 extraídos, uno no: éxito; todos ven el mismo informe) | Pasa |
 
 Las pruebas de Studio anteriores se ejecutaron antes de añadir `InteractionFeedback`. La entrega privada de respuestas aún requiere validación en una copia sincronizada con este cambio: comprobar tanto una interacción aceptada como una rechazada y confirmar que solo el cliente solicitante recibe el evento.
+
+La revisión independiente de Codex detectó que la zona de salida era atravesable durante `ACTIVE` y que se podían volver a accionar sensores después de completar el objetivo. Se añadió una barrera física gobernada por servidor, una condición de reingreso para quien ya estuviera dentro de la zona y un cierre de prompts al completar la secuencia. Esos tres casos quedan pendientes de ejecutar en Studio con el commit actualizado. La revisión también observó que la partida termina cuando ya no queda ningún miembro activo durante `EXTRACTION`; esto es intencional: todo superviviente ya se extrajo y el resultado sigue la regla aprobada de éxito si al menos una persona sale. Si todavía queda alguien activo, el ciclo continúa.
+
+La siguiente revisión independiente encontró dos riesgos más: abrir la barrera antes de confirmar `EXTRACTION` y aceptar el estado de una pulsación sostenida interrumpida por eventos fuera de orden. Se reordenó la transición para que el servidor cambie de fase antes de abrir la barrera y se invalida el estado de pulsación ante un fin tardío de otro prompt. Los casos 15–16 y 18 deben repetirse en Studio; la secuencia exacta de transición también se cubre con una prueba multijugador cuando se repita el ciclo completo.
+
+Esa revisión también detectó que al reiniciar una secuencia de sensores después de un error, los prompts de los pasos correctos anteriores seguían desactivados. Ahora se reactivan al reiniciar y se añadió el caso 19; la repetición funcional en Studio queda pendiente.
 
 Tras la revisión de Codex (copia `work/s2_studio_test3.rbxlx`, 1 cliente, ventana en primer plano):
 

@@ -15,6 +15,7 @@ Qué incluye:
 - **Graybox temporal de Complejo Vesper**, generado en código desde `src/server/Map/VesperLayout.luau`: seis zonas del GDD, sala de briefing, ruta principal y dos rutas de servicio. No requiere pasos manuales en Studio.
 - **Los cinco objetivos modulares del GDD** (`ObjectiveService`); cada run selecciona tres sin repetir. Las interacciones llegan por `RequestInteract` y se validan en servidor.
 - **Respuesta privada a cada interacción** (`InteractionFeedback`): de los ocho remotes declarados (los siete del GDD más este evento aprobado), el servidor devuelve el resultado y progreso actual solo al jugador solicitante; no transmite avisos individuales al equipo.
+- **Puerta de extracción autoritativa:** el volumen está bloqueado físicamente hasta `EXTRACTION`; el servidor exige que se entre en la zona ya abierta.
 - **Fin del run:** extracción (gana el equipo si al menos un jugador se extrae), derrota por equipo incapacitado o tiempo agotado, informe y limpieza.
 - **Entrada tardía y desconexiones:** quien entra durante la expedición la observa desde el lobby y juega la siguiente; quien se desconecta queda marcado y suelta lo que llevaba.
 - **Interfaz de cliente** (`HudController`): lobby, briefing, objetivos, equipo, extracción, espectador e informe.

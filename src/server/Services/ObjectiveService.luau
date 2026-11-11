@@ -176,6 +176,9 @@ local function connectPrompt(
 				local hold = run.holdStartedAt[player]
 				if hold and hold.interactionId == interactionId and hold.endedAt == nil then
 					hold.endedAt = os.clock()
+				elseif hold then
+					-- A late end event from an interrupted prompt invalidates any newer hold.
+					run.holdStartedAt[player] = nil
 				end
 			end)
 		)
@@ -355,6 +358,10 @@ local function setupCalibrateSensors(run: Run, random: Random)
 				for _, other in run.sensorProps do
 					other.Color = ERROR_COLOR
 					setPropVisible(other, true)
+					local otherPrompt = other:FindFirstChildOfClass("ProximityPrompt")
+					if otherPrompt then
+						otherPrompt.Enabled = true
+					end
 				end
 				task.delay(1, function()
 					if current == run and run.sensorProgress == 0 then
@@ -372,6 +379,12 @@ local function setupCalibrateSensors(run: Run, random: Random)
 			local prompt = sensor:FindFirstChildOfClass("ProximityPrompt") :: ProximityPrompt
 			prompt.Enabled = false
 			if progress >= #positions then
+				for _, other in run.sensorProps do
+					local otherPrompt = other:FindFirstChildOfClass("ProximityPrompt")
+					if otherPrompt then
+						otherPrompt.Enabled = false
+					end
+				end
 				complete(run, id, `{#positions}/{#positions} sensores`)
 			else
 				setProgress(run, id, `{progress}/{#positions} sensores`)
@@ -559,6 +572,10 @@ function ObjectiveService.handleInteract(player: Player, ...: unknown)
 	end
 	if not interaction.prompt.Enabled then
 		respond(run, player, interaction, "rejected", "Esta interacción ya está completada o no está disponible.")
+		return
+	end
+	if run.status[interaction.objectiveId].complete then
+		respond(run, player, interaction, "rejected", "Este objetivo ya está completado.")
 		return
 	end
 

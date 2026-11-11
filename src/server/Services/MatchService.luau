@@ -45,6 +45,7 @@ type Run = {
 	phaseEndsAt: number?,
 	activeStartedAt: number?,
 	activeEndedAt: number?,
+	extractionReady: { [Player]: boolean },
 	finalObjectives: { RemoteRequests.ObjectiveStatus }?,
 	outcome: RemoteRequests.Outcome?,
 	outcomeReason: RemoteRequests.OutcomeReason?,
@@ -230,18 +231,30 @@ local function extract(member: Member, index: number)
 end
 
 local function beginExtraction()
-	MapService.setExitOpen(true)
+	local extractionRun = assert(run, "no run")
+	for _, member in extractionRun.members do
+		if member.status == "active" then
+			local character = member.player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			-- A player already camping inside the exit volume must leave and re-enter after it opens.
+			extractionRun.extractionReady[member.player] = not (root and MapService.isInsideExitVolume(root.Position))
+		end
+	end
 	setPhase("EXTRACTION", Config.ExtractionSeconds)
+	MapService.setExitOpen(true)
 	schedule(Config.ExtractionSeconds, "EXTRACTION", finishExtraction)
 
-	local extractionRun = run
 	task.spawn(function()
 		while run == extractionRun and GameStateService.getState() == "EXTRACTION" do
 			for index, member in (extractionRun :: Run).members do
 				local character = member.player.Character
 				local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-				if member.status == "active" and root and MapService.isInExitZone(root.Position) then
-					extract(member, index)
+				if member.status == "active" and root then
+					if not MapService.isInsideExitVolume(root.Position) then
+						extractionRun.extractionReady[member.player] = true
+					elseif extractionRun.extractionReady[member.player] and MapService.isInExitZone(root.Position) then
+						extract(member, index)
+					end
 				end
 			end
 			checkParty()
@@ -439,6 +452,7 @@ local function onRequestStart(player: Player, ...: unknown)
 		runId = HttpService:GenerateGUID(false),
 		requestedByUserId = player.UserId,
 		members = {},
+		extractionReady = {},
 	}
 	setPhase("BRIEFING", Config.BriefingSeconds)
 	schedule(Config.BriefingSeconds, "BRIEFING", beginInsertion)

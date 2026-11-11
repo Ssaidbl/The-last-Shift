@@ -102,6 +102,8 @@ These are implementation details, not design or gameplay decisions. Revisit them
   - *Asegurar muestra:* carry the container to the sample lock in the control lobby; the carrier walks at ×0.7, and the container returns to its spot if the carrier goes down or leaves.
   - *Liberar extracción:* two levers in the containment chamber must both be active within the lever window; it unlocks only after the run's other objectives.
 
+  - **Exit gate:** a collidable gate blocks the graybox extraction volume until the server enters `EXTRACTION`. A player already inside the volume at that transition must leave and re-enter after the gate opens. This prevents early extraction by standing in the destination during `ACTIVE`.
+
   Noise reveals and audible signals from the GDD are left out, because they only matter to El Eco.
 - **Incapacitation without El Eco:** a party member who dies (reset, fall) is incapacitated for the rest of the run and respawns in the lobby as a spectator. There is no down-and-rescue state yet, since nothing in Sprint 2 would trigger it.
 - **Party, late join and disconnects:** the party is fixed when `INSERTION` starts: the first `MaxPlayers` players in the server. Players who join later get the current state and watch from the lobby until the next run. A member who leaves is marked `disconnected` and drops what they carry.

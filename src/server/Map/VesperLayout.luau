@@ -24,6 +24,8 @@ return table.freeze({
 	WallThickness = 1,
 	DoorWidth = 10,
 	CorridorWidth = 10,
+	ServiceAccessWidth = 30,
+	ExitGateZ = 6,
 
 	Rooms = {
 		{
