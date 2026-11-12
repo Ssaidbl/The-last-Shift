@@ -98,6 +98,7 @@ local HudController = {}
 
 function HudController.init(Shared: any, remotesFolder: Folder)
 	local stateChanged = Shared.getRemoteEvent(remotesFolder, "MissionStateChanged")
+	local requestMissionSnapshot = Shared.getRemoteEvent(remotesFolder, "RequestMissionSnapshot")
 	local interactionFeedback = Shared.getRemoteEvent(remotesFolder, "InteractionFeedback")
 	local requestStart = Shared.getRemoteEvent(remotesFolder, "RequestStartExpedition")
 	local contract = Shared.Contracts.Prototype
@@ -335,6 +336,18 @@ function HudController.init(Shared: any, remotesFolder: Folder)
 		render()
 		if type(payload.notice) == "string" then
 			showNotice(payload.notice)
+		end
+	end)
+
+	-- RemoteEvents do not queue a snapshot sent before this listener was connected. Retry briefly until the server
+	-- responds; each response contains the authoritative current state, even if the initial PlayerAdded event was lost.
+	task.spawn(function()
+		for _ = 1, 10 do
+			if snapshot then
+				return
+			end
+			requestMissionSnapshot:FireServer()
+			task.wait(0.5)
 		end
 	end)
 

@@ -60,7 +60,7 @@ type Run = {
 	status: { [string]: Status },
 	connections: { RBXScriptConnection },
 	interactions: { [string]: Interaction },
-	holdStartedAt: { [Player]: { interactionId: string, at: number, endedAt: number? } },
+	holdStartedAt: { [Player]: MatchRules.HoldState },
 	carrying: { [Player]: Carry },
 	lastAttemptAt: { [Player]: number },
 	allCompleteFired: boolean,
@@ -166,20 +166,14 @@ local function connectPrompt(
 		table.insert(
 			run.connections,
 			prompt.PromptButtonHoldBegan:Connect(function(player: Player)
-				run.holdStartedAt[player] = { interactionId = interactionId, at = os.clock() }
+				run.holdStartedAt[player] = MatchRules.beginHold(interactionId, os.clock())
 			end)
 		)
 		table.insert(
 			run.connections,
 			prompt.PromptButtonHoldEnded:Connect(function(player: Player)
 				-- Recorded rather than cleared: the release may replicate before or after the RequestInteract.
-				local hold = run.holdStartedAt[player]
-				if hold and hold.interactionId == interactionId and hold.endedAt == nil then
-					hold.endedAt = os.clock()
-				elseif hold then
-					-- A late end event from an interrupted prompt invalidates any newer hold.
-					run.holdStartedAt[player] = nil
-				end
+				run.holdStartedAt[player] = MatchRules.endHold(run.holdStartedAt[player], interactionId, os.clock())
 			end)
 		)
 	end

@@ -8,6 +8,7 @@
       "Remotes": {
         "$className": "Folder",
         "RequestStartExpedition": { "$className": "RemoteEvent" },
+        "RequestMissionSnapshot": { "$className": "RemoteEvent" },
         "RequestInteract": { "$className": "RemoteEvent" },
         "RequestUseItem": { "$className": "RemoteEvent" },
         "RequestNoiseAction": { "$className": "RemoteEvent" },

@@ -22,6 +22,7 @@ type ExpeditionPhase = ExpeditionTypes.ExpeditionPhase
 
 local LOG_PREFIX = "[THE_LAST_SHIFT][SERVER]"
 local Config = Shared.GameConfig
+local SNAPSHOT_REQUEST_INTERVAL_SECONDS = 0.5
 local PROTOTYPE_CONTRACT_ID = Shared.Contracts.Prototype.id
 
 export type MatchContext = {
@@ -53,6 +54,7 @@ type Run = {
 
 local run: Run? = nil
 local lastStartRequestAt: { [Player]: number } = {}
+local lastSnapshotRequestAt: { [Player]: number } = {}
 local missionStateChanged: RemoteEvent? = nil
 local interactionFeedback: RemoteEvent? = nil
 
@@ -465,9 +467,19 @@ local function onPlayerAdded(player: Player)
 	if player.Character then
 		task.spawn(onCharacterAdded, player, player.Character)
 	end
-	-- Late joiners get the current state; RemoteEvents queue it until the client listens.
+	-- Best-effort initial state; the client also requests a snapshot after connecting its listener.
 	remote():FireClient(player, buildSnapshot(nil))
 	broadcast()
+end
+
+local function onRequestMissionSnapshot(player: Player)
+	local now = os.clock()
+	local last = lastSnapshotRequestAt[player]
+	if last and now - last < SNAPSHOT_REQUEST_INTERVAL_SECONDS then
+		return
+	end
+	lastSnapshotRequestAt[player] = now
+	remote():FireClient(player, buildSnapshot(nil))
 end
 
 local MatchService = {}
@@ -478,6 +490,7 @@ function MatchService.init(remotesFolder: Folder)
 	missionStateChanged = Shared.getRemoteEvent(remotesFolder, "MissionStateChanged")
 	interactionFeedback = Shared.getRemoteEvent(remotesFolder, "InteractionFeedback")
 	Shared.getRemoteEvent(remotesFolder, "RequestStartExpedition").OnServerEvent:Connect(onRequestStart)
+	Shared.getRemoteEvent(remotesFolder, "RequestMissionSnapshot").OnServerEvent:Connect(onRequestMissionSnapshot)
 	Shared.getRemoteEvent(remotesFolder, "RequestInteract").OnServerEvent:Connect(ObjectiveService.handleInteract)
 	Players.PlayerAdded:Connect(onPlayerAdded)
 	for _, player in Players:GetPlayers() do
@@ -485,6 +498,7 @@ function MatchService.init(remotesFolder: Folder)
 	end
 	Players.PlayerRemoving:Connect(function(player)
 		lastStartRequestAt[player] = nil
+		lastSnapshotRequestAt[player] = nil
 		onMemberDown(player, "disconnected")
 		-- Deferred so the player count no longer includes the leaving player.
 		task.defer(function()

@@ -4,6 +4,8 @@
 
 local MatchRules = {}
 
+export type HoldState = { interactionId: string, at: number, endedAt: number? }
+
 -- Returns `count` distinct entries of `list` in random order. Errors if `list` is too short.
 function MatchRules.pick<T>(list: { T }, count: number, random: Random): { T }
 	assert(count <= #list, `cannot pick {count} of {#list}`)
@@ -22,6 +24,18 @@ function MatchRules.sensorStep(order: { number }, progress: number, sensorIndex:
 		return progress + 1
 	end
 	return 0
+end
+
+-- Tracks a prompt hold. A delayed end from another prompt invalidates the newer hold instead of accepting it.
+function MatchRules.beginHold(interactionId: string, at: number): HoldState
+	return { interactionId = interactionId, at = at }
+end
+
+function MatchRules.endHold(current: HoldState?, interactionId: string, at: number): HoldState?
+	if current and current.interactionId == interactionId and current.endedAt == nil then
+		return { interactionId = current.interactionId, at = current.at, endedAt = at }
+	end
+	return nil
 end
 
 -- Both extraction levers count only if every lever was activated within `window` seconds of the oldest one.

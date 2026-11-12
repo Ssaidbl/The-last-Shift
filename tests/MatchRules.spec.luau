@@ -53,6 +53,18 @@ check("last right sensor completes", MatchRules.sensorStep(order, 2, 1) == 3)
 check("wrong sensor resets", MatchRules.sensorStep(order, 1, 1) == 0)
 check("wrong first sensor stays at 0", MatchRules.sensorStep(order, 0, 3) == 0)
 
+-- Sustained prompt holds, including a late end from an interrupted interaction.
+local hold = MatchRules.beginHold("panel_1", 1)
+hold = MatchRules.beginHold("panel_2", 2)
+check("new hold replaces an earlier prompt hold", hold.interactionId == "panel_2" and hold.at == 2)
+hold = MatchRules.endHold(hold, "panel_1", 3)
+check("late end from interrupted prompt invalidates the newer hold", hold == nil)
+hold = MatchRules.beginHold("panel_1", 4)
+hold = MatchRules.endHold(hold, "panel_1", 6)
+check("matching end records a completed hold", hold ~= nil and hold.endedAt == 6 and hold.at == 4)
+hold = MatchRules.endHold(hold, "panel_1", 7)
+check("duplicate hold end cannot extend a completed hold", hold == nil)
+
 -- Extraction levers.
 local window = Shared.GameConfig.LeverWindowSeconds
 check("levers inside the window complete", MatchRules.leversComplete({ 0, window }, 2, window))
@@ -70,6 +82,19 @@ check("five objectives defined", #ids == 5)
 check("objectives per run fits the list", Shared.GameConfig.ObjectivesPerRun <= #ids)
 local feedbackRemote = Remotes:FindFirstChild("InteractionFeedback")
 check("InteractionFeedback remote is declared", feedbackRemote ~= nil and feedbackRemote:IsA("RemoteEvent"))
+local snapshotRequestRemote = Remotes:FindFirstChild("RequestMissionSnapshot")
+check(
+	"RequestMissionSnapshot remote is declared",
+	snapshotRequestRemote ~= nil and snapshotRequestRemote:IsA("RemoteEvent")
+)
+check(
+	"RequestMissionSnapshot is client-to-server",
+	table.find(Shared.RemoteContracts.ClientToServer, "RequestMissionSnapshot") ~= nil
+)
+check(
+	"RequestMissionSnapshot is not server-to-client",
+	table.find(Shared.RemoteContracts.ServerToClient, "RequestMissionSnapshot") == nil
+)
 check(
 	"InteractionFeedback is server-to-client",
 	table.find(Shared.RemoteContracts.ServerToClient, "InteractionFeedback") ~= nil
@@ -89,10 +114,7 @@ for _, direction in { Shared.RemoteContracts.ClientToServer, Shared.RemoteContra
 	end
 end
 check("remote names are unique across directions", remotesAreUnique)
-check(
-	"eight remotes are declared",
-	#Shared.RemoteContracts.ClientToServer + #Shared.RemoteContracts.ServerToClient == 8
-)
+check("nine remotes are declared", #Shared.RemoteContracts.ClientToServer + #Shared.RemoteContracts.ServerToClient == 9)
 local points = Layout.Points
 check("two fuse spots available", #points.Fuse >= 2)
 check("two panel spots available", #points.Panel >= 2)
