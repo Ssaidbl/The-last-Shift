@@ -5,6 +5,7 @@ return table.freeze({
 	FolderName = "Remotes",
 	ClientToServer = table.freeze({
 		"RequestStartExpedition",
+		"RequestMissionSnapshot",
 		"RequestInteract",
 		"RequestUseItem",
 		"RequestNoiseAction",
@@ -12,6 +13,7 @@ return table.freeze({
 	}),
 	ServerToClient = table.freeze({
 		"MissionStateChanged",
+		"InteractionFeedback",
 		"MonsterCue",
 	}),
 })

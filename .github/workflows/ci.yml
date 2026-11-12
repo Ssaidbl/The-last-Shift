@@ -23,6 +23,6 @@ jobs:
       - name: Build Rojo project
         run: rojo build default.project.json --output "$RUNNER_TEMP/THE_LAST_SHIFT.rbxlx"
       - name: Check Luau formatting
-        run: stylua --check src
+        run: stylua --check src tests
       - name: Lint Luau
-        run: selene src
+        run: selene src tests
