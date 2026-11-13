@@ -52,5 +52,6 @@ Las pruebas de El Eco en el recinto (sin estímulos, ruido, visión con muro, p�
 | `EchoRules.spec` | Correcto: `PASS (50 checks)`. La primera ejecución dio `FAIL (1/50)`: la prueba de recuperación caía justo en el umbral y el redondeo la dejaba corta; se corrigió la prueba, no las reglas |
 | `MatchRules.spec` | Correcto: `PASS (46 checks)` |
 | Arranque en Play, un cliente | Correcto: arranque de servidor y cliente sin errores, `VesperComplex` con 234 piezas |
+| `codex review --base origin/main` sobre S3-01 | Sin hallazgos |
 
 Sin ejecutar todavía: todo lo que necesita criatura (S3-02 a S3-06). Sigue abierta la validación del ciclo básico en móvil, mando, red lenta y con jugadores reales; una prueba parcial en iPhone XR llegó al briefing con 180 ms por dirección, sin certificar el ciclo completo.
