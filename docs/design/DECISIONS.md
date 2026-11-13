@@ -150,6 +150,36 @@ The Sprint 2 graybox was a straight spine with two branches: measured on its own
 - Passages are at least 7 studs clear. El Eco's size is undefined; a wider agent would need maintenance, the gallery and the archive shelves revisited.
 - Sight lines and cover assume the first-person camera, which is not implemented yet.
 
+## Temporary implementation choices (Sprint 3 — El Eco, in progress)
+
+Sprint 3 is GDD phase 2. Its first delivery is an isolated test enclosure; El Eco is not part of Complejo Vesper until that delivery has been reviewed. Plan, exit criteria and test results: [`docs/playtests/SPRINT_3.md`](../playtests/SPRINT_3.md).
+
+### Implementation choices (not design decisions)
+
+- **Rules without instances:** `Server.Logic.EchoRules` holds the state machine of GDD section 6 as plain functions over a memory table. The runtime feeds it server-confirmed percepts (sight that already passed the view cone and line of sight, noise positions derived on the server) and moves the creature toward `memory.goal`. The rules never read a live player position, which is how fairness invariant 2 of ARCHITECTURE section 8 is enforced.
+- **Server-only tuning:** `Server.Config.EchoConfig`, not `Shared.Config`. GDD section 12 puts configuration in Config; AI tuning stays off the client because ARCHITECTURE section 9 forbids exposing internal AI state.
+- **How the GDD table was read:**
+  - *Patrol → Investigate* on any fresh sight or noise clue.
+  - *Investigate → Stalk* when a player is seen; *→ Search* after a short linger at the spot, or at once if no path leads there.
+  - *Search → Chase* on sight, *→ Investigate* on a new noise, *→ Patrol* when its time runs out.
+  - *Stalk → Chase* when the target comes close, stays in sight too long, or noise is heard; *→ Search* after losing sight.
+  - *Chase → Attack* in range; *→ Search* on a lost trail, a blocked path or a maximum chase time.
+  - *Attack → Cooldown* after a wind-up; the hit lands only if the same target is still in range and in sight.
+  - *Cooldown → Search* if the last clue is recent, otherwise *→ Patrol*.
+- **Expedition memory:** the last clue (position and time) and a capped count of heard noises that only lengthens searches. `EchoRules.new` starts it empty. Memory of hiding-spot categories waits for a hiding specification.
+
+### Temporary values, not approved balance
+
+Every number in `EchoConfig` is a placeholder for the test enclosure. None of them is a design decision.
+
+### Decisions still open (they change gameplay)
+
+- What an attack does to a player (incapacitate at once, or damage), and whether rescue exists.
+- El Eco's size and speeds, view range and angle, and hearing radius per noise.
+- Which player actions make noise. The GDD lists running, doors, tools and dropped items; none of them exists yet, and there is no sprint.
+- Whether El Eco sees through glass.
+- How cues look and sound on the client; the `MonsterCue` contract only allows presentation-safe parameters.
+
 ## Change-control rule
 
 Update this decision log and the GDD before changing architecture or implementation. Codex must not treat deferred ideas as approved requirements.
