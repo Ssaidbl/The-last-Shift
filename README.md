@@ -6,13 +6,13 @@ Repositorio de trabajo para una experiencia cooperativa de terror para Roblox.
 
 El GDD v1.2 y los documentos de diseño originales están en [`docs/design/`](docs/design/). El proyecto conserva `src/shared`, `src/server` y `src/client` como base de Rojo. El Starter v0.1 queda como referencia de diseño.
 
-**Sprint 2 (fase 1 «Core Loop») está en revisión: hay un prototipo jugable de principio a fin, sin El Eco y sin progreso persistente.** No está aprobado ni integrado en `main`.
+**Sprint 2 (fase 1 «Core Loop») está integrado en `main`: hay un prototipo jugable de principio a fin, sin El Eco y sin progreso persistente.** El mapa A «Doble anillo», que sustituye al graybox inicial, está en revisión en la rama `feature/vesper-map-a`.
 
 Qué incluye:
 
 - **Flujo de sesión autoritativo en servidor:** `WAITING → BRIEFING (30 s) → INSERTION → ACTIVE → EXTRACTION o FAILED → RESULTS → WAITING` (`GameStateService`, `MatchService`). Cualquier jugador puede iniciar desde el lobby; el servidor valida fase, número de jugadores (1–5), argumentos y frecuencia.
 - **Contrato único de prototipo** (`vesper_prototype`), mostrado en el briefing sin selector.
-- **Graybox temporal de Complejo Vesper**, generado en código desde `src/server/Map/VesperLayout.luau`: seis zonas del GDD, sala de briefing, ruta principal y dos rutas de servicio. No requiere pasos manuales en Studio.
+- **Graybox de Complejo Vesper (mapa A «Doble anillo»)**, generado en código desde `src/server/Map/VesperLayout.luau`: las seis zonas del GDD y la sala de briefing, dos anillos que salen del acceso por puertas distintas, cobertura y tres ventanales. No requiere pasos manuales en Studio. Alcance y límites en `DECISIONS.md` («Map A»); pruebas en [`docs/playtests/MAPA_A.md`](docs/playtests/MAPA_A.md).
 - **Los cinco objetivos modulares del GDD** (`ObjectiveService`); cada run selecciona tres sin repetir. Las interacciones llegan por `RequestInteract` y se validan en servidor.
 - **Sincronización inicial y respuesta privada:** el cliente solicita un snapshot tras suscribirse a `MissionStateChanged`, por si el evento inicial de `PlayerAdded` llega demasiado pronto. `InteractionFeedback` devuelve resultado y progreso solo al jugador que pidió la interacción.
 - **Puerta de extracción autoritativa:** el volumen está bloqueado físicamente hasta `EXTRACTION`; el servidor exige que se entre en la zona ya abierta.
@@ -92,7 +92,7 @@ Si Studio agota el tiempo de espera con la configuración predeterminada en Wind
 
 ### Pruebas
 
-- **Lógica:** `tests/MatchRules.spec.luau` valida la selección de objetivos, reglas, mapa y contrato de remotos en Studio; CI revisa su formato y lint. Tras sincronizar o abrir un `rojo build`, pega su contenido en la barra de comandos de Studio en modo edición; debe imprimir `[THE_LAST_SHIFT][TEST] MatchRules.spec PASS (36 checks)`.
+- **Lógica:** `tests/MatchRules.spec.luau` valida la selección de objetivos, reglas, mapa y contrato de remotos en Studio; CI revisa su formato y lint. Tras sincronizar o abrir un `rojo build`, pega su contenido en la barra de comandos de Studio en modo edición; debe imprimir `[THE_LAST_SHIFT][TEST] MatchRules.spec PASS (46 checks)`.
 - **Juego y multijugador:** sigue [`docs/playtests/SPRINT_2.md`](docs/playtests/SPRINT_2.md), que también registra los resultados de la última ejecución. Usa **Prueba → Servidor y clientes** con 1, 2 y 5 clientes. Para acelerar las pruebas, puedes bajar los tiempos de `Shared.Config.GameConfig` solo en la copia local, sin guardarla.
 
 ## Conexiones
