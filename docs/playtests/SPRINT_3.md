@@ -196,6 +196,8 @@ Un cliente, Play simple, una sola sesión de Studio. Una grabadora en el cliente
 
 Las tres suites siguen pasando (52, 25 y 46 comprobaciones).
 
+**Revisión independiente de S3-05.** `codex review --base origin/main` devolvió un hallazgo: que un golpe podría acertar a un objetivo cercano que ya no está a la vista al terminar el aviso. No se reproduce. La regla de `EchoRules` solo da el golpe por acertado si el objetivo sigue visto (`seen ~= nil`), es el mismo jugador y está dentro del alcance; `EchoRules.spec` lo cubre con «breaking line of sight during the wind-up dodges», y en el recinto la esquiva dio `attack missed`. No se cambió código.
+
 Con un solo cliente no se pudo comprobar que, de dos jugadores, solo reciba el aviso el que está cerca; el alcance se midió con el mismo jugador lejos y cerca.
 
 Sin ejecutar todavía: reinicio de expedición (S3-06), avisos con varios clientes, una partida manejada por una persona dentro del recinto, y el ciclo base completo hasta la extracción con esta rama. Sigue abierta la validación del ciclo básico en móvil, mando, red lenta y con jugadores reales; una prueba parcial en iPhone XR llegó al briefing con 180 ms por dirección, sin certificar el ciclo completo.
