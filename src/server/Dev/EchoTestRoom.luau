@@ -8,8 +8,10 @@
 -- folder ServerStorage.EchoDebug, so nothing here replicates to clients:
 --   NoiseAt (Vector3, enclosure-local X/Z)  -> a DevPing noise there, through NoiseService
 --   BlockA, BlockB (boolean)               -> closes that doorway
--- The same folder mirrors State, Reason, PathComputes, Position, Seeing and NoiseRequests for reading.
--- Inside the enclosure every living player can be seen and may send RequestNoiseAction.
+-- The same folder mirrors State, Reason, PathComputes, Position, Seeing, NoiseRequests, AttacksLanded and
+-- AttacksMissed for reading.
+-- Inside the enclosure every living player can be seen and may send RequestNoiseAction. A hit incapacitates at once
+-- (the character dies and respawns here): a temporary choice for this enclosure, recorded in DECISIONS.md.
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -30,7 +32,9 @@ local BLOCKER_COLOR = Color3.fromRGB(190, 70, 60)
 
 -- Enclosure-local floor points: west room x < 0, east room x > 0, doorway A north (z = -20), doorway B south (z = 20).
 local PATROL = { Vector3.new(-45, 0, -25), Vector3.new(-45, 0, 25), Vector3.new(45, 0, 25), Vector3.new(45, 0, -25) }
-local PLAYER_START = Vector3.new(-50, 3, 0)
+-- Inside the walled corner of the east room, which no patrol leg looks into: without it the creature would catch
+-- every tester the moment they spawn, and again on every respawn.
+local PLAYER_START = Vector3.new(52, 3, 35)
 
 local function part(name: string, size: Vector3, center: Vector3, color: Color3, parent: Instance?): Part
 	local instance = Instance.new("Part")
@@ -68,6 +72,9 @@ function EchoTestRoom.start()
 	wall("DividerSouth", Vector3.new(1, WALL_HEIGHT, 14), Vector3.new(0, 0, 33), model)
 	-- A free-standing wall in the west room, for the line-of-sight checks of the sensors.
 	wall("SightWall", Vector3.new(1, WALL_HEIGHT, 20), Vector3.new(-30, 0, 0), model)
+	-- The start corner (x 44..60, z 30..40), open only through a gap along the south wall.
+	wall("StartWallNorth", Vector3.new(16, WALL_HEIGHT, 1), Vector3.new(52, 0, 30), model)
+	wall("StartWallWest", Vector3.new(1, WALL_HEIGHT, 5), Vector3.new(44, 0, 32.5), model)
 
 	-- Doorway blockers stay out of the world until a test asks for them.
 	local blockers = {
@@ -84,6 +91,8 @@ function EchoTestRoom.start()
 	debugFolder.Name = "EchoDebug"
 	debugFolder:SetAttribute("BlockA", false)
 	debugFolder:SetAttribute("BlockB", false)
+	debugFolder:SetAttribute("AttacksLanded", 0)
+	debugFolder:SetAttribute("AttacksMissed", 0)
 	debugFolder.Parent = ServerStorage
 	for name, blocker in blockers do
 		debugFolder:GetAttributeChangedSignal(name):Connect(function()
@@ -109,6 +118,15 @@ function EchoTestRoom.start()
 		spawn = patrol[1],
 		patrol = patrol,
 		parent = model,
+		onAttack = function(targetId: number, hit: boolean)
+			local counter = if hit then "AttacksLanded" else "AttacksMissed"
+			debugFolder:SetAttribute(counter, (debugFolder:GetAttribute(counter) :: number) + 1)
+			local player = Players:GetPlayerByUserId(targetId)
+			local humanoid = player and player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+			if hit and humanoid then
+				humanoid.Health = 0
+			end
+		end,
 		targets = function(): { MonsterService.Target }
 			local targets = {}
 			for _, player in Players:GetPlayers() do

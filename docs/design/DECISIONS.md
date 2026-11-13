@@ -154,6 +154,10 @@ The Sprint 2 graybox was a straight spine with two branches: measured on its own
 
 Sprint 3 is GDD phase 2. Its first delivery is an isolated test enclosure; El Eco is not part of Complejo Vesper until that delivery has been reviewed. Plan, exit criteria and test results: [`docs/playtests/SPRINT_3.md`](../playtests/SPRINT_3.md).
 
+### Approved by the user for the test enclosure (13 November 2026)
+
+- **Attack effect:** a hit that lands incapacitates at once. In the enclosure the character dies and respawns there; in an expedition that is the path `MatchService` already uses to mark a member incapacitated. This is a choice for the test enclosure, not yet a decision for Complejo Vesper, and it does not settle whether rescue exists.
+
 ### Implementation choices (not design decisions)
 
 - **Rules without instances:** `Server.Logic.EchoRules` holds the state machine of GDD section 6 as plain functions over a memory table. The runtime feeds it server-confirmed percepts (sight that already passed the view cone and line of sight, noise positions derived on the server) and moves the creature toward `memory.goal`. The rules never read a live player position, which is how fairness invariant 2 of ARCHITECTURE section 8 is enforced.
@@ -173,7 +177,8 @@ Sprint 3 is GDD phase 2. Its first delivery is an isolated test enclosure; El Ec
 - **Vision:** a cone on the X/Z plane from the creature's eyes (`Logic.EchoSenses`), then one raycast per candidate from `MonsterService`. Anything solid blocks it, glass included; other characters do not. The caller of `MonsterService.start` supplies who can be seen, so phase and party rules stay outside the creature.
 - **Noise:** `Server.Services.NoiseService` keeps a bounded queue of noises, each a type from `EchoConfig.NoiseTypes` and a position the server derived. El Eco drains it every tick and reacts to the nearest one that carries as far as it stands.
 - **`RequestNoiseAction`:** connected only by whoever calls `NoiseService.init`, with a predicate for who may make noise; by default nothing listens to the remote, as before. A request is rate limited per player first, then must be exactly one short string naming a noise marked `client`, from a living character. The position is the character's, read on the server; an extra argument such as a position rejects the request. Rejections are silent.
-- **Test enclosure:** `Server.Dev.EchoTestRoom` builds two rooms joined by two doorways, 600 studs east of Vesper. The bootstrap starts it only when `RunService:IsStudio()` is true and the place sets the Workspace attribute `EchoTestRoom`; a published server never builds it, and the repository's own project file does not set the attribute. Its test hooks and the state mirror are attributes on `ServerStorage.EchoDebug`, which does not replicate.
+- **Attack:** `MonsterService` reports the end of every wind-up to its caller as `onAttack(targetId, hit)` and applies nothing itself, so the effect stays a decision of whoever starts the creature. A dead character is no longer a target.
+- **Test enclosure:** `Server.Dev.EchoTestRoom` builds two rooms joined by two doorways, 600 studs east of Vesper. The bootstrap starts it only when `RunService:IsStudio()` is true and the place sets the Workspace attribute `EchoTestRoom`; a published server never builds it, and the repository's own project file does not set the attribute. Its test hooks and the state mirror are attributes on `ServerStorage.EchoDebug`, which does not replicate. Testers start in a walled corner that no patrol leg looks into; the first version started them in the open and the creature caught them on every respawn.
 
 ### Temporary values, not approved balance
 
@@ -181,7 +186,7 @@ Every number in `EchoConfig` is a placeholder for the test enclosure. None of th
 
 ### Decisions still open (they change gameplay)
 
-- What an attack does to a player (incapacitate at once, or damage), and whether rescue exists.
+- What an attack does to a player in Complejo Vesper (the enclosure incapacitates at once), and whether rescue exists.
 - El Eco's size and speeds, view range and angle, and hearing radius per noise.
 - Which player actions make noise. The GDD lists running, doors, tools and dropped items; none of them exists yet, and there is no sprint. The only noise type is `DevPing`, a placeholder that exists to exercise the pipeline in the enclosure; no player action sends it.
 - Whether El Eco sees through glass. Today it does not: the sight raycast stops at any solid part.

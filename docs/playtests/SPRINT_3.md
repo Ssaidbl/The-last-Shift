@@ -11,7 +11,7 @@ Cada cambio es pequeño, se puede revisar solo y no pasa al siguiente sin cumpli
 | S3-01 | Reglas de decisión sin instancias (`EchoRules`), configuración de servidor (`EchoConfig`) y sus pruebas | `EchoRules.spec` pasa en Studio; build, formato y lint correctos; el ciclo base arranca igual | Hecho |
 | S3-02 | Recinto de desarrollo, rig temporal y movimiento con `PathfindingService` | Sin estímulos patrulla sus nodos; no recalcula ruta más de una vez por intervalo; con la ruta bloqueada usa la alternativa o cae a `Search` sin atascarse; nunca se desplaza más de lo que permite su velocidad | Hecho |
 | S3-03 | Sensores validados por servidor: visión (cono y línea de visión) y `NoiseService` | No ve a través de un muro; un ruido lo lleva a `Investigate`; `RequestNoiseAction` solo acepta tipos permitidos, con límite de frecuencia y posición derivada en servidor | Hecho |
-| S3-04 | Ciclo completo en el recinto: `Stalk`, `Chase`, `Attack` y `Cooldown`, con registro de transiciones | Reacciona a pistas, pierde el rastro y vuelve a buscar; aviso antes del ataque y recuperación después; ninguna persecución permanente | Pendiente |
+| S3-04 | Ciclo completo en el recinto: `Stalk`, `Chase`, `Attack` y `Cooldown`, con registro de transiciones | Reacciona a pistas, pierde el rastro y vuelve a buscar; aviso antes del ataque y recuperación después; ninguna persecución permanente | Hecho |
 | S3-05 | Avisos de cliente por `MonsterCue` | El cliente muestra el aviso previo al ataque sin recibir estado interno ni posiciones de la IA | Pendiente |
 | S3-06 | Reinicio por expedición, criatura desactivada por defecto y cierre | Una expedición nueva empieza con memoria vacía; con la criatura desactivada el ciclo base se completa; revisión de Codex atendida | Pendiente |
 
@@ -22,7 +22,7 @@ El recinto y la criatura solo se activan en Studio y con el atributo `EchoTestRo
 1. **Build, formato y lint:** los tres comandos de `README.md`. En un checkout de Windows con finales de línea CRLF, `stylua --check` marca todos los archivos; comprueba el contenido que guarda git (LF), que es el que revisa CI.
 2. **Reglas:** en modo edición, pega `tests/EchoRules.spec.luau` en la barra de comandos. Resultado esperado: `EchoRules.spec PASS (52 checks)`.
 3. **Ciclo base con la criatura apagada:** sin el atributo `EchoTestRoom`, pulsa Play. El arranque no debe mostrar errores `[THE_LAST_SHIFT]` ni la línea `Dev: El Eco test enclosure started`; `Workspace.VesperComplex` debe existir y `Workspace.EchoTestRoom` no. Inicia una expedición y comprueba que llega a `ACTIVE`.
-4. **Recinto:** en la copia local, pon el atributo booleano `EchoTestRoom = true` en `Workspace` (modo edición) y pulsa Play. El jugador aparece dentro del recinto, a 600 studs al este de Vesper, y El Eco empieza a patrullar. Los ganchos de prueba son atributos de `ServerStorage.EchoDebug`, que se cambian desde la barra de comandos del servidor:
+4. **Recinto:** en la copia local, pon el atributo booleano `EchoTestRoom = true` en `Workspace` (modo edición) y pulsa Play. El jugador aparece dentro del recinto, a 600 studs al este de Vesper, en un rincón amurallado de la sala este que la patrulla no ve; sal por el hueco junto al muro sur. El Eco empieza a patrullar. Un golpe incapacita al instante: el personaje muere y reaparece en el rincón. Los ganchos de prueba son atributos de `ServerStorage.EchoDebug`, que se cambian desde la barra de comandos del servidor:
 
    ```lua
    local debug = game.ServerStorage.EchoDebug
@@ -31,14 +31,14 @@ El recinto y la criatura solo se activan en Studio y con el atributo `EchoTestRo
    print(debug:GetAttribute("State"), debug:GetAttribute("Reason"), debug:GetAttribute("PathComputes"))
    ```
 
-   La Salida del servidor registra cada transición como `[THE_LAST_SHIFT][ECHO] -> Estado (motivo)`. `EchoDebug` refleja además `Seeing` (si ve a alguien en este instante) y `NoiseRequests` (solicitudes de ruido aceptadas).
+   La Salida del servidor registra cada transición como `[THE_LAST_SHIFT][ECHO] -> Estado (motivo)`. `EchoDebug` refleja además `Seeing` (si ve a alguien en este instante), `NoiseRequests` (solicitudes de ruido aceptadas), `AttacksLanded` y `AttacksMissed`.
 5. **Sentidos:** `tests/EchoSenses.spec.luau` en modo edición; resultado esperado `EchoSenses.spec PASS (25 checks)`. En el recinto, mueve al personaje desde el servidor con `character:PivotTo(CFrame.new(Vector3.new(600, 0, 0) + posición))` y lee `Seeing`. El muro de prueba está en x = −30, z de −10 a 10 (coordenadas del recinto). Para el remote, desde la barra de comandos del cliente:
 
    ```lua
    game.ReplicatedStorage.Remotes.RequestNoiseAction:FireServer("DevPing")
    ```
 
-Las pruebas de pérdida de rastro, efecto del ataque, avisos de cliente y reinicio de expedición se añadirán aquí con los cambios S3-04 a S3-06.
+Las pruebas de avisos de cliente y reinicio de expedición se añadirán aquí con los cambios S3-05 y S3-06.
 
 ## Casos de S3-01
 
@@ -80,6 +80,18 @@ Las pruebas de pérdida de rastro, efecto del ataque, avisos de cliente y reinic
 | 6 | Solicitudes inválidas: tipo desconocido, número, tabla, cadena de 4096, sin argumentos, tipo válido con una posición añadida, solo una posición | Ninguna aceptada; sin errores en la Salida |
 | 7 | Solicitud válida a más de 45 studs | Aceptada, pero El Eco no reacciona |
 | 8 | Criatura apagada | El remote no hace nada; el ciclo base llega a `ACTIVE` |
+
+## Casos de S3-04
+
+| # | Caso | Esperado |
+|---|---|---|
+| 1 | Jugador quieto en el rincón de inicio durante más de una vuelta de patrulla | Nunca lo ve; sigue en `Patrol`; ningún ataque |
+| 2 | Esquiva: alejarse al empezar el aviso | `attack missed`; el jugador sigue vivo |
+| 3 | Recuperación: pegarse a El Eco durante `Cooldown` | Ningún ataque durante unos 5 s |
+| 4 | Quedarse quieto y a la vista | Aviso de al menos 1,2 s y después `attack landed`; el jugador queda incapacitado y reaparece en el rincón |
+| 5 | Pérdida de rastro: esconderse en la otra sala con las puertas cerradas | Va a la última posición vista, no hacia el jugador; `Search (lost trail)` unos 4 s después; vuelve a `Patrol` |
+| 6 | Objetivo siempre a la vista y fuera de alcance | `Search (chase timed out)` a los 25 s; ningún ataque |
+| 7 | Criatura apagada | Sin recinto ni rig; el ciclo base llega a `ACTIVE` |
 
 ## Última ejecución
 
@@ -134,4 +146,22 @@ Un cliente, Play simple, una sola sesión de Studio. Las solicitudes de ruido se
 
 Al arrancar el recinto, El Eco vio al jugador recién aparecido y lo atacó antes de que empezara la prueba; al mover al jugador, el golpe falló (`attack missed`), como debe.
 
-Sin ejecutar todavía: efecto del ataque, pérdida de rastro medida, avisos de cliente y reinicio de expedición (S3-04 a S3-06), y el ciclo base completo hasta la extracción con esta rama. Sigue abierta la validación del ciclo básico en móvil, mando, red lenta y con jugadores reales; una prueba parcial en iPhone XR llegó al briefing con 180 ms por dirección, sin certificar el ciclo completo.
+### S3-04, ciclo completo
+
+Un cliente, Play simple, una sola sesión de Studio. El jugador se movió desde el servidor con `PivotTo`; no lo manejó una persona.
+
+| Caso | Resultado |
+|---|---|
+| 1 | Correcto: 52 s, El Eco entró dos veces en la sala este y pasó a 12 studs; `Seeing` falso en todas las muestras, solo `Patrol`, 0 ataques |
+| 2 | Correcto: aviso a los 1,39 s, duró 1,3 s, `attack missed`; vida 100 |
+| 3 | Correcto: `Cooldown` de 5,04 s con el jugador a 2,9 studs; ningún ataque; vida 100 |
+| 4 | Correcto: aviso a los 7,96 s y vida 0 a los 9,23 s (1,27 s de aviso); `attack landed`. Reapareció vivo en (52, 35) |
+| 5 | Correcto: llegó a la última posición vista (distancia mínima 0) y nunca estuvo a menos de 91 studs del jugador; `Search (lost trail)` 4,14 s después de esconderse; buscó a 17 studs como mucho de esa posición; `Patrol` a los 18,6 s; no cruzó el divisor ni atacó |
+| 6 | Correcto: 25,0 s de `Chase` con el objetivo visible en las 228 muestras y a 8,2 studs como mínimo; `Search (chase timed out)`; 0 ataques; velocidad máxima muestreada 17,4 studs/s |
+| 7 | Correcto: sin recinto, rig ni `EchoDebug`; `BRIEFING → INSERTION → ACTIVE` con 7 objetos del run |
+
+Las tres suites siguen pasando (52, 25 y 46 comprobaciones). La Salida solo muestra las transiciones `[THE_LAST_SHIFT][ECHO]` y el aviso ajeno del recurso `203785492`.
+
+**Fallo encontrado y corregido.** En la primera ejecución el jugador aparecía en una esquina por la que pasa la patrulla. Antes de que empezara la prueba, El Eco lo había visto y golpeado nueve veces seguidas, porque reaparecía en el mismo sitio a la vista. Las reglas actuaban como deben; lo injusto era el punto de aparición del recinto. Se añadió un rincón amurallado para empezar y se repitieron todas las pruebas, que son las de la tabla.
+
+Sin ejecutar todavía: avisos de cliente y reinicio de expedición (S3-05 y S3-06), una partida manejada por una persona dentro del recinto, y el ciclo base completo hasta la extracción con esta rama. Sigue abierta la validación del ciclo básico en móvil, mando, red lenta y con jugadores reales; una prueba parcial en iPhone XR llegó al briefing con 180 ms por dirección, sin certificar el ciclo completo.

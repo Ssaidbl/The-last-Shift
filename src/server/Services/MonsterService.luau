@@ -27,6 +27,7 @@ export type StartOptions = {
 	patrol: { Vector3 }, -- floor-level nodes, walked in order
 	parent: Instance,
 	targets: () -> { Target }, -- who can be seen right now; the caller applies phase and party rules
+	onAttack: (targetId: number, hit: boolean) -> (), -- a wind-up ended; the caller decides what a hit does
 	random: Random?,
 }
 
@@ -57,6 +58,7 @@ type Run = {
 	arrived: boolean,
 	blocked: boolean,
 	targets: () -> { Target },
+	onAttack: (targetId: number, hit: boolean) -> (),
 	sightParams: RaycastParams,
 	seeing: boolean,
 	searchPoint: Vector3?,
@@ -257,6 +259,10 @@ local function decide(run: Run, now: number)
 	}, now, Config)
 	local wasBlocked = run.blocked
 	run.blocked = false
+	local attack = result.attack
+	if attack then
+		task.spawn(run.onAttack, attack.targetId, attack.hit) -- the effect must not be able to stall the tick
+	end
 
 	if result.reason then
 		local line = `{memory.state} ({result.reason})`
@@ -330,6 +336,7 @@ function MonsterService.start(options: StartOptions)
 		arrived = false,
 		blocked = false,
 		targets = options.targets,
+		onAttack = options.onAttack,
 		sightParams = sightParams,
 		seeing = false,
 		facing = Vector3.new(0, 0, -1),
