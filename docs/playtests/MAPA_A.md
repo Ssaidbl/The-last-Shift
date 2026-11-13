@@ -42,4 +42,6 @@ Guía para repetir las pruebas del mapa y registro de la última ejecución. Alc
 | 6 | Correcto: el servidor registró `BRIEFING`, `INSERTION` y `ACTIVE`; el jugador apareció en (−8, 3, −2) mirando a −Z; los diez objetos del run (sensores, fusibles, paneles, muestra, terminal y esclusa) aparecieron en sus candidatos sin solaparse con muros ni cobertura |
 | 7 a 12 | **Sin ejecutar.** Necesitan a una persona: las interacciones usan pulsación sostenida, que no se puede simular desde un script |
 
+**Revisión independiente.** `codex review --base origin/main` devolvió un hallazgo: que la losa invisible no cubría la sala de briefing. Se comprobó en Studio y no se reproduce: la losa mide 321×452 studs, llega de Z = −326.5 a 125.5, y un rayo hacia arriba desde el punto de aparición del lobby y desde sus dos esquinas la encuentra a Y = 12. No se cambió código.
+
 Bootstrap del servidor y del cliente sin errores. En la Salida apareció tres veces `ContentId: rbxassetid://203785492 failed`, sin el prefijo `[THE_LAST_SHIFT]`; no se investigó si ya ocurría antes de este cambio.
