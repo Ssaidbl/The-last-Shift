@@ -86,11 +86,11 @@ En el lugar local `s2_sprint2_review_AutoRecovery_0.rbxl`, con un servidor y dos
 - **Límite de grupo — pasa con seis clientes simulados:** con cinco jugadores el inicio fue aceptado. Player6 intentó iniciarlo al entrar como sexto; recibió `Hacen falta entre 1 y 5 jugadores (hay 6).`, Player1 no recibió aviso y la fase no abrió otro briefing.
 - **Desconexión del portador — pasa con cinco clientes:** Player1 recogió la muestra y fue desconectado solo después de comprobar que era el cliente simulado (`UserId < 0`). El servidor lo marcó `disconnected`, mantuvo activos a los otros cuatro y restauró la muestra visible con su prompt y progreso.
 - **Resultado `empty` — pasa:** desconecté a los demás clientes simulados; el servidor registró `FAILED → RESULTS`, resultado `failure (empty)`, y no quedó una expedición activa.
-- **Caso 18 — pendiente en esas ejecuciones:** en una partida multicliente intenté interrumpir una pulsación sostenida entre dos paneles y enviar un fin tardío. El arnés movió a Player2 y este quedó `incapacitated` antes de validar la secuencia. El HUD devolvió `Mantén pulsado hasta completar la interacción. Progreso actual: 0/2 paneles`; el progreso no cambió, pero la condición del jugador invalida esa ejecución. Repetí en Play Solo con el personaje activo y un observador temporal en el servidor: la entrada produjo `B:panel_1;E:panel_1;`, pero no llegó `B:panel_2`; el rechazo y `0/2 paneles` no prueban el fin tardío fuera de orden. La regresión determinista se añadió y pasa en la suite actual, aunque la reproducción física de esos eventos sigue pendiente.
+- **Caso 18 — pendiente en esas ejecuciones:** en una partida multicliente intenté interrumpir una pulsación sostenida entre dos paneles y enviar un fin tardío. El arnés movió a Player2 y este quedó `incapacitated` antes de validar la secuencia. El HUD devolvió `Mantén pulsado hasta completar la interacción. Progreso actual: 0/2 paneles`; el progreso no cambió, pero la condición del jugador invalida esa ejecución. Repetí en Play Solo con el personaje activo y un observador temporal en el servidor: la entrada produjo `B:panel_1;E:panel_1;`, pero no llegó `B:panel_2`; el rechazo y `0/2 paneles` no prueban el fin tardío fuera de orden. La regresión determinista se añadió y pasó en la suite antes de la reproducción posterior del 13 de noviembre descrita abajo.
 
 ### Regresión de pulsación sostenida (12 de noviembre de 2026)
 
-Para hacer determinista el caso 18, se extrajo el seguimiento de inicio/fin de pulsación a `MatchRules.beginHold` y `MatchRules.endHold`, que consume `ObjectiveService`. En el Studio conectado se ejecutó la suite contra una copia temporal del módulo actualizado: **`PASS (33 checks)`** antes de incorporar el handshake de estado descrito abajo. Las cuatro aserciones nuevas verifican reemplazo de la pulsación anterior, invalidación por un fin tardío de otro prompt, registro de un fin coincidente y rechazo de un fin duplicado. El módulo de revisión temporal se eliminó al terminar; el lugar no se guardó. Esta prueba confirma la regla de estado y su uso por el servicio en código, pero la reproducción física de ese orden de eventos desde dos prompts de Studio sigue pendiente.
+Para hacer determinista el caso 18, se extrajo el seguimiento de inicio/fin de pulsación a `MatchRules.beginHold` y `MatchRules.endHold`, que consume `ObjectiveService`. En el Studio conectado se ejecutó la suite contra una copia temporal del módulo actualizado: **`PASS (33 checks)`** antes de incorporar el handshake de estado descrito abajo. Las cuatro aserciones nuevas verifican reemplazo de la pulsación anterior, invalidación por un fin tardío de otro prompt, registro de un fin coincidente y rechazo de un fin duplicado. El módulo de revisión temporal se eliminó al terminar; el lugar no se guardó. Esta prueba confirma la regla de estado y su uso por el servicio en código. La ejecución del 13 de noviembre reprodujo ese orden en Studio con dos clientes y ajustes temporales de los prompts.
 
 ### Sincronización inicial del HUD (12 de noviembre de 2026)
 
@@ -98,15 +98,25 @@ La revisión independiente detectó que el primer `MissionStateChanged` podía l
 
 Las sesiones multicliente se detuvieron y cerraron; quedó abierto únicamente el archivo local de revisión. No guardé el lugar ni publiqué.
 
+### Regresiones multijugador en Vesper (13 de noviembre de 2026)
+
+Pruebas del 13 de noviembre de 2026 en `work/vesper_map_a_test.rbxlx`, con un servidor local y dos clientes de Roblox Studio.
+
+| Caso | Resultado |
+| --- | --- |
+| Vencimiento sin extracciones (caso 8) | Pasó. Se completaron la cinta, los paneles y las palancas. Ambos personajes permanecieron fuera de la zona de salida. Los dos clientes recibieron `RESULTS`, `failure` y `no_extraction`. El cliente observado volvió después a `WAITING`. |
+| Desconexión durante `INSERTION` | Pasó. Se retrasó temporalmente la aparición de Player2 para mantener abierta la fase de inserción. El servidor registró `INSERTION`, marcó a Player2 como `disconnected` tras desconectarlo y pasó a `ACTIVE` con Player1. El estado recibido por Player1 conservó los dos estados esperados: `active` y `disconnected`. |
+| Fin tardío de una pulsación anterior (caso 18) | Pasó con instrumentación de Studio. El servidor recibió `B:panel_1`, `B:panel_2`, `E:panel_1` y `E:panel_2` de Player1. Rechazó el intento del segundo panel con el mensaje de pulsación incompleta. Ambos clientes conservaron `0/2 paneles` y la respuesta fue privada para Player1. |
+
+Para reproducir el orden del caso 18, se acercaron los dos paneles en la simulación, se habilitó la visualización simultánea de los prompts y se asignaron teclas distintas. La entrada automatizada activó los eventos reales de los prompts; un observador del servidor registró su orden. El primer intento con ambos prompts en la misma tecla solo produjo eventos del panel 1. Los ajustes se descartaron al detener Play.
+
+Los casos 15 y 17 se verificaron en la sesión multicliente del 12 de noviembre. Los casos 16 y 19 se probaron contra `f427314` el 11 de noviembre.
+
 ### Límites y casos no verificados
 
 - **Sin control humano:** no se jugó a mano con teclado, táctil ni mando; la legibilidad de la interfaz se revisó con capturas en PC, no en móvil ni con el emulador de dispositivos.
 - **Ejecución actual de teclado:** el 12 de noviembre se usó la entrada de teclado E por MCP en clientes reales de Studio y se completó el ciclo. La entrega privada de respuestas también se comprobó con dos clientes, como se detalla arriba.
 - **Prompts en ventanas sin foco:** con 5 clientes, en las ventanas en segundo plano Studio a veces no activó el ProximityPrompt (`PromptTriggered` no se disparó). Además, tras un teletransporte largo el servidor tardó más de 1,5 s en ver la nueva posición y rechazó la interacción por distancia, como corresponde. Se completó con `RequestInteract` directo y esperas de 3 s. Es una limitación del arnés, pero falta repetir esos objetivos jugando a mano con varios clientes.
 - **No ejecutado:**
-  - Resultado integrado `no_extraction` por vencimiento de extracción con varios clientes. La regla pura `extractionOutcome(0)` pasa en la suite; la prueba multicliente anterior cubrió el vencimiento con un jugador extraído y acabó en éxito.
-  - Reproducción del caso 18 mediante prompts reales con dos clientes. La regresión determinista de los eventos fuera de orden pasa en la suite actual; los intentos de Studio anteriores no lograron producir ese orden de eventos desde los prompts.
-  - Los casos 15 y 17 se verificaron en la sesión multicliente del 12 de noviembre; los casos 16 y 19 sí se probaron contra `f427314` el 11 de noviembre.
-  - Rendimiento en móvil.
-  - Caída o desconexión de un miembro durante `INSERTION` (corregida tras la revisión de Codex). En solitario y con los clientes ya cargados, la inserción termina en el mismo instante, así que el caso no se pudo provocar.
-- Los runs de 2 y 5 clientes usaron tiempos acortados; el briefing de 30 s real solo se observó en solitario.
+  - Controles táctiles y mando, rendimiento en móvil, red lenta y pruebas con jugadores reales.
+- Las sesiones del 12 de noviembre con 2 y 5 clientes usaron tiempos acortados. Las sesiones del mapa A del 13 de noviembre se ejecutaron con la configuración de la copia local de Vesper.
