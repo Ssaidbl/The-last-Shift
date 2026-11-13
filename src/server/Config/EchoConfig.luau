@@ -43,6 +43,9 @@ return table.freeze({
 	NoiseRequestIntervalSeconds = 1,
 	NoiseQueueLimit = 16,
 
+	-- Cues reach only the players this close to the creature.
+	CueRadius = 90,
+
 	-- Movement of the temporary rig, in studs per second (players walk at 16).
 	PatrolSpeed = 8,
 	InvestigateSpeed = 10,

@@ -78,7 +78,7 @@ Resultado esperado: `Built project to build.rbxlx`, `stylua --check` sin salida 
    [THE_LAST_SHIFT][CLIENT] Bootstrap started
    [THE_LAST_SHIFT][CLIENT] [1/3] Shared modules loaded
    [THE_LAST_SHIFT][CLIENT] [2/3] Verified 9 RemoteEvents in ReplicatedStorage.Remotes
-   [THE_LAST_SHIFT][CLIENT] [3/3] HudController and InteractionController initialized
+   [THE_LAST_SHIFT][CLIENT] [3/3] HudController, InteractionController and EchoCueController initialized
    [THE_LAST_SHIFT][CLIENT] Bootstrap complete in N ms
    ```
 

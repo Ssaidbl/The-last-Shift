@@ -178,6 +178,8 @@ Sprint 3 is GDD phase 2. Its first delivery is an isolated test enclosure; El Ec
 - **Noise:** `Server.Services.NoiseService` keeps a bounded queue of noises, each a type from `EchoConfig.NoiseTypes` and a position the server derived. El Eco drains it every tick and reacts to the nearest one that carries as far as it stands.
 - **`RequestNoiseAction`:** connected only by whoever calls `NoiseService.init`, with a predicate for who may make noise; by default nothing listens to the remote, as before. A request is rate limited per player first, then must be exactly one short string naming a noise marked `client`, from a living character. The position is the character's, read on the server; an extra argument such as a position rejects the request. Rejections are silent.
 - **Attack:** `MonsterService` reports the end of every wind-up to its caller as `onAttack(targetId, hit)` and applies nothing itself, so the effect stays a decision of whoever starts the creature. A dead character is no longer a target.
+- **Cues:** on every transition `MonsterService` fires the existing `MonsterCue` remote, only to the players within `CueRadius` of the creature, measured on the server. The payload (`Shared.Types.RemoteRequests.MonsterCue`) is a cue id, the creature's own position and, for the attack wind-up, how long the warning lasts. It never carries a target, a clue position or a timer other than that warning. There is one cue per state, so a nearby player can tell what the creature is visibly doing; that is the readable telegraph and signalled pressure GDD section 6 asks for.
+- **Cue presentation:** `Client.Controllers.EchoCueController` shows a placeholder line of text per cue and ignores anything that is not a known cue. No sound, animation or camera effect yet. The server does not listen to `MonsterCue`, so a client cannot emit cues or steer the creature through it.
 - **Test enclosure:** `Server.Dev.EchoTestRoom` builds two rooms joined by two doorways, 600 studs east of Vesper. The bootstrap starts it only when `RunService:IsStudio()` is true and the place sets the Workspace attribute `EchoTestRoom`; a published server never builds it, and the repository's own project file does not set the attribute. Its test hooks and the state mirror are attributes on `ServerStorage.EchoDebug`, which does not replicate. Testers start in a walled corner that no patrol leg looks into; the first version started them in the open and the creature caught them on every respawn.
 
 ### Temporary values, not approved balance
@@ -190,7 +192,7 @@ Every number in `EchoConfig` is a placeholder for the test enclosure. None of th
 - El Eco's size and speeds, view range and angle, and hearing radius per noise.
 - Which player actions make noise. The GDD lists running, doors, tools and dropped items; none of them exists yet, and there is no sprint. The only noise type is `DevPing`, a placeholder that exists to exercise the pipeline in the enclosure; no player action sends it.
 - Whether El Eco sees through glass. Today it does not: the sight raycast stops at any solid part.
-- How cues look and sound on the client; the `MonsterCue` contract only allows presentation-safe parameters.
+- How cues look and sound on the client, which cues players should get at all, and how far they carry. Today there is placeholder text for all seven states within 90 studs.
 
 ## Change-control rule
 

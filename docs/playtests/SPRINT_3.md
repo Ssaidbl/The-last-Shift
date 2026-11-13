@@ -12,7 +12,7 @@ Cada cambio es pequeño, se puede revisar solo y no pasa al siguiente sin cumpli
 | S3-02 | Recinto de desarrollo, rig temporal y movimiento con `PathfindingService` | Sin estímulos patrulla sus nodos; no recalcula ruta más de una vez por intervalo; con la ruta bloqueada usa la alternativa o cae a `Search` sin atascarse; nunca se desplaza más de lo que permite su velocidad | Hecho |
 | S3-03 | Sensores validados por servidor: visión (cono y línea de visión) y `NoiseService` | No ve a través de un muro; un ruido lo lleva a `Investigate`; `RequestNoiseAction` solo acepta tipos permitidos, con límite de frecuencia y posición derivada en servidor | Hecho |
 | S3-04 | Ciclo completo en el recinto: `Stalk`, `Chase`, `Attack` y `Cooldown`, con registro de transiciones | Reacciona a pistas, pierde el rastro y vuelve a buscar; aviso antes del ataque y recuperación después; ninguna persecución permanente | Hecho |
-| S3-05 | Avisos de cliente por `MonsterCue` | El cliente muestra el aviso previo al ataque sin recibir estado interno ni posiciones de la IA | Pendiente |
+| S3-05 | Avisos de cliente por `MonsterCue` | El cliente muestra el aviso previo al ataque sin recibir estado interno ni posiciones de la IA | Hecho |
 | S3-06 | Reinicio por expedición, criatura desactivada por defecto y cierre | Una expedición nueva empieza con memoria vacía; con la criatura desactivada el ciclo base se completa; revisión de Codex atendida | Pendiente |
 
 El recinto y la criatura solo se activan en Studio y con el atributo `EchoTestRoom` en el `Workspace` de la copia local; por defecto no existen.
@@ -38,7 +38,9 @@ El recinto y la criatura solo se activan en Studio y con el atributo `EchoTestRo
    game.ReplicatedStorage.Remotes.RequestNoiseAction:FireServer("DevPing")
    ```
 
-Las pruebas de avisos de cliente y reinicio de expedición se añadirán aquí con los cambios S3-05 y S3-06.
+6. **Avisos:** en el recinto, acércate a El Eco y mira la línea de texto de la parte superior de la pantalla (`PlayerGui.EchoCues`). Para ver exactamente qué llega, conecta en la barra de comandos del cliente `game.ReplicatedStorage.Remotes.MonsterCue.OnClientEvent:Connect(print)`.
+
+La prueba de reinicio de expedición se añadirá aquí con el cambio S3-06.
 
 ## Casos de S3-01
 
@@ -92,6 +94,18 @@ Las pruebas de avisos de cliente y reinicio de expedición se añadirán aquí c
 | 5 | Pérdida de rastro: esconderse en la otra sala con las puertas cerradas | Va a la última posición vista, no hacia el jugador; `Search (lost trail)` unos 4 s después; vuelve a `Patrol` |
 | 6 | Objetivo siempre a la vista y fuera de alcance | `Search (chase timed out)` a los 25 s; ningún ataque |
 | 7 | Criatura apagada | Sin recinto ni rig; el ciclo base llega a `ACTIVE` |
+
+## Casos de S3-05
+
+| # | Caso | Esperado |
+|---|---|---|
+| 1 | Transiciones de El Eco a más de 90 studs del jugador | El cliente no recibe ningún aviso |
+| 2 | Jugador quieto delante de El Eco hasta el golpe | Avisos `investigate`, `stalk`, `chase`, `attack_windup` y `recover`, en ese orden |
+| 3 | Contenido de cada aviso | Un solo argumento con `cueId` y `position`; `seconds` solo en `attack_windup`; nada más |
+| 4 | Aviso de ataque frente al golpe | `attack_windup` llega al menos 1,2 s antes de que el personaje caiga |
+| 5 | Presentación | La etiqueta `PlayerGui.EchoCues.Cue` muestra el texto del aviso |
+| 6 | El cliente dispara `MonsterCue` hacia el servidor | No pasa nada: ni errores ni cambios en la criatura |
+| 7 | Criatura apagada | El cliente arranca con el controlador nuevo, no recibe avisos y el ciclo base llega a `ACTIVE` |
 
 ## Última ejecución
 
@@ -164,6 +178,24 @@ Las tres suites siguen pasando (52, 25 y 46 comprobaciones). La Salida solo mues
 
 `codex review --base origin/main` sobre S3-01 a S3-04: sin hallazgos.
 
-**Fallo encontrado y corregido.** En la primera ejecución el jugador aparecía en una esquina por la que pasa la patrulla. Antes de que empezara la prueba, El Eco lo había visto y golpeado nueve veces seguidas, porque reaparecía en el mismo sitio a la vista. Las reglas actuaban como deben; lo injusto era el punto de aparición del recinto. Se añadió un rincón amurallado para empezar y se repitieron todas las pruebas, que son las de la tabla.
+**Fallo encontrado y corregido en S3-04.** En la primera ejecución el jugador aparecía en una esquina por la que pasa la patrulla. Antes de que empezara la prueba, El Eco lo había visto y golpeado nueve veces seguidas, porque reaparecía en el mismo sitio a la vista. Las reglas actuaban como deben; lo injusto era el punto de aparición del recinto. Se añadió un rincón amurallado para empezar y se repitieron todas las pruebas, que son las de la tabla.
 
-Sin ejecutar todavía: avisos de cliente y reinicio de expedición (S3-05 y S3-06), una partida manejada por una persona dentro del recinto, y el ciclo base completo hasta la extracción con esta rama. Sigue abierta la validación del ciclo básico en móvil, mando, red lenta y con jugadores reales; una prueba parcial en iPhone XR llegó al briefing con 180 ms por dirección, sin certificar el ciclo completo.
+### S3-05, avisos de cliente
+
+Un cliente, Play simple, una sola sesión de Studio. Una grabadora en el cliente anotó cada `MonsterCue` recibido; no lo observó una persona.
+
+| Caso | Resultado |
+|---|---|
+| 1 | Correcto: `Investigate`, `Search` y `Patrol` a 110, 121 y 115 studs del jugador (mínimo 107); el registro del cliente quedó vacío |
+| 2 | Correcto: `investigate`, `stalk`, `chase`, `attack_windup` y `recover`, en ese orden |
+| 3 | Correcto: cada aviso llegó con un argumento y las claves `cueId` y `position`; `attack_windup` añadió `seconds = 1.2` |
+| 4 | Correcto: `attack_windup` a los 80,91 s y caída del personaje a los 82,13 s del reloj del cliente: 1,22 s de aviso |
+| 5 | Correcto: la etiqueta mostró «Algo investiga cerca», «Algo te observa», «Te persigue», «¡Va a atacar!» y «Se recupera», visible en cada aviso |
+| 6 | Correcto: sin errores en la Salida y sin transiciones nuevas |
+| 7 | Correcto: `[3/3] HudController, InteractionController and EchoCueController initialized`; 0 avisos en 38 s; etiqueta oculta; `BRIEFING → INSERTION → ACTIVE` |
+
+Las tres suites siguen pasando (52, 25 y 46 comprobaciones).
+
+Con un solo cliente no se pudo comprobar que, de dos jugadores, solo reciba el aviso el que está cerca; el alcance se midió con el mismo jugador lejos y cerca.
+
+Sin ejecutar todavía: reinicio de expedición (S3-06), avisos con varios clientes, una partida manejada por una persona dentro del recinto, y el ciclo base completo hasta la extracción con esta rama. Sigue abierta la validación del ciclo básico en móvil, mando, red lenta y con jugadores reales; una prueba parcial en iPhone XR llegó al briefing con 180 ms por dirección, sin certificar el ciclo completo.

@@ -118,6 +118,7 @@ function EchoTestRoom.start()
 		spawn = patrol[1],
 		patrol = patrol,
 		parent = model,
+		cue = Shared.getRemoteEvent(remotes, "MonsterCue"),
 		onAttack = function(targetId: number, hit: boolean)
 			local counter = if hit then "AttacksLanded" else "AttacksMissed"
 			debugFolder:SetAttribute(counter, (debugFolder:GetAttribute(counter) :: number) + 1)

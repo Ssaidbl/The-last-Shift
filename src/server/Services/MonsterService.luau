@@ -6,8 +6,12 @@
 -- Server-only singleton. Nothing starts it by default: a caller decides where and when the creature exists.
 
 local PathfindingService = game:GetService("PathfindingService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
+
+local RemoteRequests = require(ReplicatedStorage.Shared.Types.RemoteRequests)
 
 local Config = require(script.Parent.Parent.Config.EchoConfig)
 local EchoRules = require(script.Parent.Parent.Logic.EchoRules)
@@ -19,6 +23,17 @@ local RIG_SIZE = Vector3.new(3, Config.AgentHeight, 3)
 local LOG_LIMIT = 50
 local WAYPOINT_REACHED = 0.25
 
+-- What each state looks like from outside. The cue never says who the target is or what the creature knows.
+local CUE_BY_STATE: { [EchoRules.State]: RemoteRequests.MonsterCueId } = {
+	Patrol = "retreat",
+	Investigate = "investigate",
+	Search = "search",
+	Stalk = "stalk",
+	Chase = "chase",
+	Attack = "attack_windup",
+	Cooldown = "recover",
+}
+
 -- Someone the creature may see. The server reads the position from the character itself.
 export type Target = { id: number, character: Model }
 
@@ -28,6 +43,7 @@ export type StartOptions = {
 	parent: Instance,
 	targets: () -> { Target }, -- who can be seen right now; the caller applies phase and party rules
 	onAttack: (targetId: number, hit: boolean) -> (), -- a wind-up ended; the caller decides what a hit does
+	cue: RemoteEvent?, -- the MonsterCue remote; without it clients get no cues
 	random: Random?,
 }
 
@@ -59,6 +75,7 @@ type Run = {
 	blocked: boolean,
 	targets: () -> { Target },
 	onAttack: (targetId: number, hit: boolean) -> (),
+	cue: RemoteEvent?,
 	sightParams: RaycastParams,
 	seeing: boolean,
 	searchPoint: Vector3?,
@@ -246,6 +263,31 @@ local function hear(run: Run): { position: Vector3 }?
 	return if nearest then { position = nearest } else nil
 end
 
+-- Tells the players near the creature what it is visibly doing now.
+local function sendCue(run: Run)
+	local remote = run.cue
+	if not remote then
+		return
+	end
+	local state = run.memory.state
+	local position = floorPosition(run)
+	local payload: RemoteRequests.MonsterCue = {
+		cueId = CUE_BY_STATE[state],
+		position = position,
+		seconds = if state == "Attack" then Config.AttackWindupSeconds else nil,
+	}
+	for _, target in run.targets() do
+		local player = Players:GetPlayerByUserId(target.id)
+		local root = target.character:FindFirstChild("HumanoidRootPart")
+		if player and root and root:IsA("BasePart") then
+			local offset = root.Position - position
+			if Vector3.new(offset.X, 0, offset.Z).Magnitude <= Config.CueRadius then
+				remote:FireClient(player, payload)
+			end
+		end
+	end
+end
+
 local function decide(run: Run, now: number)
 	local memory = run.memory
 	local seen = see(run)
@@ -272,6 +314,7 @@ local function decide(run: Run, now: number)
 			table.remove(run.transitions, 1)
 		end
 		print(`{LOG_PREFIX} -> {line}`)
+		sendCue(run)
 		run.searchPoint = nil
 		run.arrived = false
 		clearRoute(run)
@@ -337,6 +380,7 @@ function MonsterService.start(options: StartOptions)
 		blocked = false,
 		targets = options.targets,
 		onAttack = options.onAttack,
+		cue = options.cue,
 		sightParams = sightParams,
 		seeing = false,
 		facing = Vector3.new(0, 0, -1),

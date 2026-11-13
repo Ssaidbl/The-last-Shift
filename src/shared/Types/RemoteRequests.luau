@@ -52,4 +52,14 @@ export type InteractionFeedback = {
 	complete: boolean?,
 }
 
+-- El Eco's cues are presentation only: what to show, where the creature stands and, for the attack wind-up, how
+-- long the warning lasts. Never a target, a clue position or any other piece of the AI's internal state.
+export type MonsterCueId = "investigate" | "stalk" | "chase" | "attack_windup" | "recover" | "search" | "retreat"
+
+export type MonsterCue = {
+	cueId: MonsterCueId,
+	position: Vector3,
+	seconds: number?,
+}
+
 return table.freeze({})
