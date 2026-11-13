@@ -269,6 +269,8 @@ Codex revisó el PR 15 en `d55330c` y encontró tres fallos. Los tres se reprodu
 
 En el escenario de avisos Player1 quedó quieto y anclado dentro de la zona de búsqueda: El Eco lo encontró y lo golpeó cada 7 s aproximadamente (`Cooldown → Search → Chase → Attack`). Es el comportamiento que ya describen las reglas para un objetivo que no se mueve, no un cambio de esta corrección.
 
+`codex review --base origin/main` sobre la rama con las tres correcciones (`b372aae`), tras `git fetch origin`: sin hallazgos.
+
 **Limitaciones.** El fallo 3 depende de cuánto tarde `ComputeAsync`; en el recinto no se puede forzar, así que el éxito y el fallo tardíos se cubren con `MonsterService.spec` y en vivo solo se observó que ocurren y se descartan. Si dos jugadores a la vista se alternan como el más cercano, el tiempo de observación se reinicia en cada cambio; la exposición por cercanía no cambia. El estado de CI del PR se anota en la entrega: desde este equipo no hay GitHub CLI.
 
 ## Estado de la primera entrega
