@@ -188,6 +188,115 @@ memory, now = reach("Search")
 EchoRules.step(memory, hears(THERE), now + 1, Config)
 check("a noise during Search starts a new investigation", memory.state == "Investigate" and memory.goal == THERE)
 
+-- The time a target has been watched belongs to that target. Watching player 1 does not expose player 2.
+local MID = 35 -- in sight, beyond ExposeDistance
+check("the mid distance used below is outside the exposure distance", MID > Config.ExposeDistance)
+memory, now = reach("Stalk")
+local watchStart = now
+for _, offset in { 1, 2, 3, Config.StalkExposeSeconds - 0.1 } do
+	EchoRules.step(memory, sees(MID, 1), watchStart + offset, Config)
+end
+check("player 1 is still only stalked just before the exposure time", memory.state == "Stalk")
+local switchAt = watchStart + Config.StalkExposeSeconds + EDGE
+EchoRules.step(memory, sees(MID, 2), switchAt, Config)
+check("a second player coming into view is not exposed by the time spent on the first", memory.state == "Stalk")
+check("the creature now watches the second player", memory.targetId == 2)
+EchoRules.step(memory, sees(MID, 2), switchAt + Config.StalkExposeSeconds - 0.1, Config)
+check("the second player gets a full exposure time of their own", memory.state == "Stalk")
+result = EchoRules.step(memory, sees(MID, 2), switchAt + Config.StalkExposeSeconds + EDGE, Config)
+check(
+	"the second player is exposed after their own time",
+	memory.state == "Chase" and result.reason == "target exposed"
+)
+memory, now = reach("Stalk")
+for _, offset in { 1, 2, 3 } do
+	EchoRules.step(memory, sees(MID, 1), now + offset, Config)
+end
+EchoRules.step(memory, sees(Config.ExposeDistance, 2), now + 3.5, Config)
+check("a second player who appears close is still chased at once", memory.state == "Chase" and memory.targetId == 2)
+memory, now = reach("Stalk")
+EchoRules.step(memory, sees(MID, 1), now + 2, Config)
+EchoRules.step(memory, QUIET, now + 2.1, Config)
+EchoRules.step(memory, sees(MID, 1), now + 2.2, Config)
+EchoRules.step(memory, sees(MID, 1), now + Config.StalkExposeSeconds + EDGE, Config)
+check("a broken sighting restarts the exposure time for the same player", memory.state == "Stalk")
+
+-- Invariant 5: a chase that ran out of time does not start again on the sighting it already had.
+-- It resumes only on new evidence: the target is lost and seen again, another player comes into view,
+-- or the search runs out and the creature detects from scratch.
+local function exhaustedChase(): (any, number)
+	local chased = reach("Chase")
+	local start = chased.since
+	for second = 1, Config.ChaseMaxSeconds - 1 do
+		EchoRules.step(chased, sees(MID, 1), start + second, Config)
+	end
+	EchoRules.step(chased, sees(MID, 1), start + Config.ChaseMaxSeconds + EDGE, Config)
+	return chased, start + Config.ChaseMaxSeconds + EDGE
+end
+memory, now = exhaustedChase()
+check("the chase limit ends in Search", memory.state == "Search")
+local resumed = false
+for tick = 1, 30 do
+	result = EchoRules.step(memory, sees(MID, 1), now + tick * 0.1, Config)
+	if memory.state ~= "Search" or result.attack then
+		resumed = true
+	end
+end
+check("the same sighting does not restart the chase for 30 ticks after the limit", not resumed)
+for tick = 31, 40 do
+	result = EchoRules.step(memory, sees(Config.AttackRange, 1), now + tick * 0.1, Config)
+	if memory.state ~= "Search" or result.attack then
+		resumed = true
+	end
+end
+check("not even when that target comes within attack range", not resumed)
+EchoRules.step(
+	memory,
+	{ seen = sees(MID, 1).seen, heard = { position = THERE }, arrived = false, blocked = false },
+	now + 4.1,
+	Config
+)
+check("a noise does not restart it while the old sighting continues", memory.state == "Search")
+
+memory, now = exhaustedChase()
+EchoRules.step(memory, sees(MID, 1), now + 1, Config)
+EchoRules.step(memory, QUIET, now + 1.1, Config)
+result = EchoRules.step(memory, sees(MID, 1), now + 1.2, Config)
+check(
+	"losing the target and seeing it again restarts the chase",
+	memory.state == "Chase" and result.reason == "found by sight"
+)
+
+memory, now = exhaustedChase()
+EchoRules.step(memory, sees(MID, 1), now + 1, Config)
+result = EchoRules.step(memory, sees(MID, 9), now + 1.1, Config)
+check("another player coming into view restarts the chase", memory.state == "Chase" and memory.targetId == 9)
+
+memory, now = exhaustedChase()
+local searchEnds = memory.since + EchoRules.searchSeconds(memory, Config) + EDGE
+for second = 1, math.ceil(EchoRules.searchSeconds(memory, Config)) - 1 do
+	EchoRules.step(memory, sees(MID, 1), now + second, Config)
+end
+result = EchoRules.step(memory, sees(MID, 1), searchEnds, Config)
+check(
+	"the search still runs out with the target in view",
+	memory.state == "Patrol" and result.reason == "search exhausted"
+)
+EchoRules.step(memory, sees(MID, 1), searchEnds + 0.1, Config)
+check("detection then starts from scratch", memory.state == "Investigate")
+EchoRules.step(memory, sees(MID, 1), searchEnds + 0.2, Config)
+check("and goes through Stalk again", memory.state == "Stalk")
+EchoRules.step(memory, sees(MID, 1), searchEnds + Config.StalkExposeSeconds - 0.2, Config)
+check("with a full exposure time before any new chase", memory.state == "Stalk")
+result = EchoRules.step(memory, sees(MID, 1), searchEnds + 0.1 + Config.StalkExposeSeconds + EDGE, Config)
+check("after which the chase may start again", memory.state == "Chase" and result.reason == "target exposed")
+
+memory, now = reach("Chase")
+EchoRules.step(memory, QUIET, now + Config.LoseSightSeconds + EDGE, Config)
+check("a lost trail still ends in Search", memory.state == "Search")
+EchoRules.step(memory, sees(MID, 1), now + Config.LoseSightSeconds + 1, Config)
+check("and a sighting after a lost trail restarts the chase at once", memory.state == "Chase")
+
 -- Invariant 3: expedition memory is bounded, only lengthens searches, and resets with the expedition.
 memory = EchoRules.new(0)
 for second = 1, 50 do

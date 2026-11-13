@@ -41,7 +41,9 @@ export type Memory = {
 	clue: Clue?,
 	targetId: number?,
 	lastSeenAt: number?,
-	seenSince: number?, -- start of the current unbroken sighting
+	seenSince: number?, -- start of the current unbroken sighting of seenTargetId
+	seenTargetId: number?, -- who that sighting is of: time spent watching one player never counts against another
+	chaseExhaustedAt: number?, -- set while searching after a chase hit its time limit
 	arrivedAt: number?,
 	noiseCount: number, -- bounded; only lengthens searches
 }
@@ -67,6 +69,7 @@ local function enter(memory: Memory, state: State, now: number, goal: Vector3?)
 	memory.since = now
 	memory.goal = goal
 	memory.arrivedAt = nil
+	memory.chaseExhaustedAt = nil
 end
 
 -- Advances the state machine by one tick. Mutates and returns nothing but the outcome of this step.
@@ -75,9 +78,13 @@ function EchoRules.step(memory: Memory, percept: Percept, now: number, config: C
 	if seen then
 		memory.clue = { kind = "sight", position = seen.position, at = now }
 		memory.lastSeenAt = now
-		memory.seenSince = memory.seenSince or now
+		if memory.seenTargetId ~= seen.targetId then
+			memory.seenTargetId = seen.targetId
+			memory.seenSince = now
+		end
 	else
 		memory.seenSince = nil
+		memory.seenTargetId = nil
 		if heard then
 			memory.clue = { kind = "noise", position = heard.position, at = now }
 			memory.noiseCount = math.min(memory.noiseCount + 1, config.NoiseMemoryCap)
@@ -111,16 +118,24 @@ function EchoRules.step(memory: Memory, percept: Percept, now: number, config: C
 			end
 		end
 	elseif state == "Search" then
-		if seen then
+		-- A chase that hit its time limit resumes only on a sighting that began after it ended: the target was
+		-- lost and found again, or another player came into view. The sighting it already had does not count,
+		-- or the limit would last a single tick.
+		local exhaustedAt = memory.chaseExhaustedAt
+		local stale = exhaustedAt ~= nil and (memory.seenSince or now) <= exhaustedAt
+		if seen and not stale then
 			memory.targetId = seen.targetId
 			enter(memory, "Chase", now, seen.position)
 			return { reason = "found by sight" }
-		elseif heard and clue then
+		elseif heard and clue and not seen then
 			enter(memory, "Investigate", now, clue.position)
 			return { reason = "noise" }
 		elseif now - memory.since >= EchoRules.searchSeconds(memory, config) then
 			memory.clue = nil
 			memory.targetId = nil
+			-- Detection starts from scratch: a target still in view is watched for a full exposure time again.
+			memory.seenSince = nil
+			memory.seenTargetId = nil
 			enter(memory, "Patrol", now, nil)
 			return { reason = "search exhausted" }
 		end
@@ -149,6 +164,7 @@ function EchoRules.step(memory: Memory, percept: Percept, now: number, config: C
 			return { reason = "path blocked" }
 		elseif now - memory.since >= config.ChaseMaxSeconds then
 			enter(memory, "Search", now, if clue then clue.position else nil)
+			memory.chaseExhaustedAt = now
 			return { reason = "chase timed out" }
 		elseif sightAge >= config.LoseSightSeconds and now - memory.since >= config.LoseSightSeconds then
 			enter(memory, "Search", now, if clue then clue.position else nil)

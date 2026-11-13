@@ -37,6 +37,10 @@ local CUE_BY_STATE: { [EchoRules.State]: RemoteRequests.MonsterCueId } = {
 -- Someone the creature may see. The server reads the position from the character itself.
 export type Target = { id: number, character: Model }
 
+-- Yields, then returns the route's waypoints, or nil when there is no route. The Path, when there is one, is
+-- watched for Path.Blocked.
+export type ComputePath = (from: Vector3, to: Vector3) -> ({ Vector3 }?, Path?)
+
 export type StartOptions = {
 	spawn: Vector3, -- floor-level position
 	patrol: { Vector3 }, -- floor-level nodes, walked in order
@@ -45,6 +49,7 @@ export type StartOptions = {
 	onAttack: (targetId: number, hit: boolean) -> (), -- a wind-up ended; the caller decides what a hit does
 	cue: RemoteEvent?, -- the MonsterCue remote; without it clients get no cues
 	random: Random?,
+	computePath: ComputePath?, -- tests replace PathfindingService to decide when and how a request answers
 }
 
 -- Server-side view for tests and telemetry. It never leaves the server.
@@ -53,6 +58,8 @@ export type Debug = {
 	reason: string?,
 	position: Vector3,
 	pathComputes: number,
+	staleRoutes: number, -- answers dropped because their route had been invalidated meanwhile
+	routeGoal: Vector3?, -- destination of the route being walked, if any
 	seeing: boolean,
 	noiseCount: number, -- the expedition memory: both are empty right after a start
 	hasClue: boolean,
@@ -70,9 +77,12 @@ type Run = {
 	pathGoal: Vector3?, -- destination of the current route
 	path: Path?,
 	blockedConnection: RBXScriptConnection?,
+	computePath: ComputePath,
 	computing: boolean,
+	routeToken: number, -- changes whenever the route is invalidated; an answer with an old token is stale
 	lastComputeAt: number,
 	pathComputes: number,
+	staleRoutes: number,
 	arrived: boolean,
 	blocked: boolean,
 	targets: () -> { Target },
@@ -103,6 +113,33 @@ local function clearRoute(run: Run)
 		run.blockedConnection:Disconnect()
 		run.blockedConnection = nil
 	end
+end
+
+-- Drops the route and disowns any request still in flight: its answer belongs to a destination the creature
+-- no longer has, so it must neither be walked nor count as a blocked path.
+local function invalidateRoute(run: Run)
+	clearRoute(run)
+	run.routeToken += 1
+	run.computing = false
+end
+
+local function computeWithPathfinding(from: Vector3, to: Vector3): ({ Vector3 }?, Path?)
+	local path = PathfindingService:CreatePath({
+		AgentRadius = Config.AgentRadius,
+		AgentHeight = Config.AgentHeight,
+		AgentCanJump = false,
+	})
+	local ok = pcall(function()
+		path:ComputeAsync(from, to)
+	end)
+	if not (ok and path.Status == Enum.PathStatus.Success) then
+		return nil, nil
+	end
+	local waypoints = {}
+	for _, waypoint in path:GetWaypoints() do
+		table.insert(waypoints, waypoint.Position)
+	end
+	return waypoints, path
 end
 
 local function speedFor(state: EchoRules.State): number
@@ -140,7 +177,7 @@ end
 -- Asks for a route only when the destination really changed and the repath interval has passed.
 local function requestPath(run: Run, destination: Vector3?, now: number)
 	if not destination then
-		clearRoute(run)
+		invalidateRoute(run)
 		return
 	end
 	local goal = run.pathGoal
@@ -155,36 +192,34 @@ local function requestPath(run: Run, destination: Vector3?, now: number)
 	run.pathComputes += 1
 	local from = floorPosition(run)
 	local target: Vector3 = destination
+	local token = run.routeToken
 	task.spawn(function()
-		local path = PathfindingService:CreatePath({
-			AgentRadius = Config.AgentRadius,
-			AgentHeight = Config.AgentHeight,
-			AgentCanJump = false,
-		})
-		local ok = pcall(function()
-			path:ComputeAsync(from, target)
-		end)
+		local waypoints, path = run.computePath(from, target)
 		if current ~= run then
 			return -- stopped while the request was in flight
 		end
+		if token ~= run.routeToken then
+			run.staleRoutes += 1 -- invalidated while in flight: neither a route nor a blocked path for the new state
+			return
+		end
 		run.computing = false
 		clearRoute(run)
-		if not (ok and path.Status == Enum.PathStatus.Success) then
+		if not waypoints then
 			run.blocked = true -- no route: the rules fall back instead of waiting here
 			return
 		end
-		for _, waypoint in path:GetWaypoints() do
-			table.insert(run.waypoints, waypoint.Position)
-		end
-		run.waypointIndex = math.min(2, #run.waypoints) -- the first waypoint is where it already stands
+		run.waypoints = waypoints
+		run.waypointIndex = math.min(2, #waypoints) -- the first waypoint is where it already stands
 		run.pathGoal = target
 		run.path = path
 		run.arrived = false
-		run.blockedConnection = path.Blocked:Connect(function(blockedIndex: number)
-			if current == run and blockedIndex >= run.waypointIndex then
-				clearRoute(run) -- something closed the way ahead: stop and ask again on the next tick
-			end
-		end)
+		if path then
+			run.blockedConnection = path.Blocked:Connect(function(blockedIndex: number)
+				if current == run and blockedIndex >= run.waypointIndex then
+					invalidateRoute(run) -- something closed the way ahead: stop and ask again on the next tick
+				end
+			end)
+		end
 	end)
 end
 
@@ -319,16 +354,16 @@ local function decide(run: Run, now: number)
 		sendCue(run)
 		run.searchPoint = nil
 		run.arrived = false
-		clearRoute(run)
+		invalidateRoute(run)
 	elseif memory.state == "Patrol" and (run.arrived or wasBlocked) then
 		-- Reached this node, or it cannot be reached: head for the next one instead of waiting.
 		run.patrolIndex = run.patrolIndex % #run.patrol + 1
 		run.arrived = false
-		clearRoute(run)
+		invalidateRoute(run)
 	elseif memory.state == "Search" and (run.arrived or wasBlocked) then
 		run.searchPoint = nil
 		run.arrived = false
-		clearRoute(run)
+		invalidateRoute(run)
 	end
 	-- While it stands watching or winding up, it turns toward the last confirmed position. Turning is not moving.
 	local clue = memory.clue
@@ -375,9 +410,12 @@ function MonsterService.start(options: StartOptions)
 		random = options.random or Random.new(),
 		waypoints = {},
 		waypointIndex = 1,
+		computePath = options.computePath or computeWithPathfinding,
 		computing = false,
+		routeToken = 0,
 		lastComputeAt = -math.huge,
 		pathComputes = 0,
+		staleRoutes = 0,
 		arrived = false,
 		blocked = false,
 		targets = options.targets,
@@ -429,6 +467,8 @@ function MonsterService.getDebug(): Debug?
 		reason = run.reason,
 		position = floorPosition(run),
 		pathComputes = run.pathComputes,
+		staleRoutes = run.staleRoutes,
+		routeGoal = run.pathGoal,
 		seeing = run.seeing,
 		noiseCount = run.memory.noiseCount,
 		hasClue = run.memory.clue ~= nil,

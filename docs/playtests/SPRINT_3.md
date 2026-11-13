@@ -20,7 +20,7 @@ El recinto y la criatura solo se activan en Studio y con el atributo `EchoTestRo
 ## Cómo repetir las pruebas
 
 1. **Build, formato y lint:** los tres comandos de `README.md`. En un checkout de Windows con finales de línea CRLF, `stylua --check` marca todos los archivos; comprueba el contenido que guarda git (LF), que es el que revisa CI.
-2. **Reglas:** en modo edición, pega `tests/EchoRules.spec.luau` en la barra de comandos. Resultado esperado: `EchoRules.spec PASS (52 checks)`.
+2. **Reglas:** en modo edición, pega `tests/EchoRules.spec.luau` en la barra de comandos. Resultado esperado: `EchoRules.spec PASS (73 checks)`.
 3. **Ciclo base con la criatura apagada:** sin el atributo `EchoTestRoom`, pulsa Play. El arranque no debe mostrar errores `[THE_LAST_SHIFT]` ni la línea `Dev: El Eco test enclosure started`; `Workspace.VesperComplex` debe existir y `Workspace.EchoTestRoom` no. Inicia una expedición y comprueba que llega a `ACTIVE`.
 4. **Recinto:** en la copia local, pon el atributo booleano `EchoTestRoom = true` en `Workspace` (modo edición) y pulsa Play. El jugador aparece dentro del recinto, a 600 studs al este de Vesper, en un rincón amurallado de la sala este que la patrulla no ve; sal por el hueco junto al muro sur. El Eco empieza a patrullar. Un golpe incapacita al instante: el personaje muere y reaparece en el rincón. Los ganchos de prueba son atributos de `ServerStorage.EchoDebug`, que se cambian desde la barra de comandos del servidor:
 
@@ -42,6 +42,8 @@ El recinto y la criatura solo se activan en Studio y con el atributo `EchoTestRo
 
 7. **Reinicio:** en el recinto, haz ruido varias veces con el gancho `NoiseAt` hasta que `NoiseMemory` suba, e inicia una expedición desde el cliente (`game.ReplicatedStorage.Remotes.RequestStartExpedition:FireServer()`). `Restarts` debe pasar a 1 y `NoiseMemory` a 0, con El Eco de vuelta en su punto de inicio.
 8. **Ciclo base completo con la criatura apagada:** como en [`SPRINT_2.md`](SPRINT_2.md), acorta los tiempos de `GameConfig` solo en la copia local y no la guardes.
+9. **Rutas tardías:** `tests/MonsterService.spec.luau` en modo edición, sin Play en marcha; tarda unos segundos. Resultado esperado: `MonsterService.spec PASS (21 checks)`. En el recinto, `EchoDebug` refleja `StaleRoutes`, las respuestas de ruta descartadas por llegar tarde.
+10. **Varios jugadores en el recinto:** **Prueba → Servidor y clientes** con 2 clientes sobre la copia local con el atributo `EchoTestRoom`.
 
 ## Casos de S3-01
 
@@ -127,7 +129,7 @@ El recinto y la criatura solo se activan en Studio y con el atributo `EchoTestRo
 | `rojo build default.project.json` | Correcto: `Built project` |
 | `stylua --check src tests` sobre el contenido que guarda git | Correcto, sin salida |
 | `selene src tests` | Correcto: 0 errores, 0 avisos |
-| `EchoRules.spec` | Correcto: `PASS (52 checks)`. En S3-01 la primera ejecución dio `FAIL (1/50)`: la prueba de recuperación caía justo en el umbral y el redondeo la dejaba corta; se corrigió la prueba, no las reglas |
+| `EchoRules.spec` | Correcto: `PASS (52 checks)` en S3-01 a S3-06; 73 tras las correcciones de más abajo. En S3-01 la primera ejecución dio `FAIL (1/50)`: la prueba de recuperación caía justo en el umbral y el redondeo la dejaba corta; se corrigió la prueba, no las reglas |
 | `MatchRules.spec` | Correcto: `PASS (46 checks)` |
 | Arranque en Play, un cliente | Correcto: arranque de servidor y cliente sin errores, `VesperComplex` con 234 piezas |
 | `codex review --base origin/main` sobre S3-01 | Sin hallazgos |
@@ -229,12 +231,52 @@ El caso 3 recorre el ciclo por la vía del tiempo agotado. La vía de éxito con
 
 `codex review --base origin/main` sobre la rama completa, S3-01 a S3-06: sin hallazgos.
 
+## Correcciones tras la revisión de Codex de S3-01 a S3-04
+
+Codex revisó el PR 15 en `d55330c` y encontró tres fallos. Los tres se reprodujeron con una prueba antes de corregirlos.
+
+| # | Fallo | Corrección |
+|---|---|---|
+| 1 | El tiempo que El Eco llevaba viendo a un jugador se heredaba al pasar a ver a otro: con A a la vista 3,9 s, B aparecía a 35 studs y entraba en `Chase` al instante | `EchoRules` guarda de quién es la observación en curso (`seenTargetId`) y reinicia `seenSince` cuando cambia. La exposición por cercanía (`ExposeDistance`) sigue siendo inmediata |
+| 2 | A los 25 s `Chase` pasaba a `Search`, y el mismo objetivo todavía a la vista reactivaba `Chase` en el tick siguiente | Tras agotar el tiempo, `Search` solo reanuda la persecución con una observación que empiece después del límite: el objetivo se pierde y vuelve a verse, o aparece otro jugador. Un ruido no la reanuda mientras dure la observación antigua. Si la búsqueda se agota con el objetivo a la vista, vuelve a `Patrol` y detecta desde cero |
+| 3 | Una respuesta tardía de `ComputeAsync` para un estado anterior se instalaba como ruta, o marcaba como bloqueado el estado nuevo | `MonsterService` numera las rutas: al invalidar una ruta descarta también la solicitud en vuelo, cuya respuesta se ignora (y se cuenta en `staleRoutes`), y vuelve a pedir la ruta del destino actual |
+
+### Pruebas
+
+13 de noviembre de 2026, copia local `work/s3_el_eco_test.rbxlx`, lanzadas desde el MCP de Studio; una sola sesión de prueba cada vez.
+
+| Prueba | Resultado |
+|---|---|
+| `EchoRules.spec` con las regresiones nuevas y las reglas sin corregir | `FAIL (12/73)`: fallan las de los fallos 1 y 2 |
+| `EchoRules.spec` con las reglas corregidas | `PASS (73 checks)` |
+| `MonsterService.spec` (nueva; modo edición, cálculo de ruta controlado por la prueba) | `PASS (21 checks)`: éxito tardío y fallo tardío descartados, la ruta se vuelve a pedir para el destino nuevo y se instala, una respuesta tardía no altera la solicitud en vuelo, y un fallo vigente sigue cayendo a `Search` |
+| `MonsterService.spec` contra una copia temporal del servicio sin el descarte | `FAIL (10/21)`: la prueba detecta el fallo 3. La copia se eliminó y el lugar no se guardó |
+| `EchoSenses.spec`, `MatchRules.spec` | `PASS (25 checks)`, `PASS (46 checks)` |
+| `rojo build default.project.json`; `stylua --check src tests` y `selene src tests` sobre el contenido que guarda git | Correctos: `Built project`, sin salida, 0 errores y 0 avisos |
+
+**Recinto con un servidor y dos clientes** (`StudioTestService:ExecuteMultiplayerTestAsync(2, …)` desde la ventana de edición, equivalente a **Prueba → Servidor y clientes**). Un guion en el servidor colocó a los dos personajes, anclados, y leyó `EchoDebug`; no lo manejó una persona.
+
+| Escenario | Resultado |
+|---|---|
+| Fallo 1: Player1 a la vista a 34,6 studs; a los 3,02 s de `Stalk` se oculta y en el mismo fotograma aparece Player2 en ese punto | Correcto: siguió en `Stalk` y pasó a `Chase (target exposed)` 4,13 s después del cambio (7,15 s después de empezar `Stalk`). Con el fallo habría sido alrededor de 1 s |
+| Fallo 1, cercanía: Player1 a la vista a 35 studs; 1,5 s después aparece Player2 a 12 studs | Correcto: `Chase (target exposed)` a los 0,17 s |
+| Fallo 2: Player1 siempre a la vista y fuera de alcance | Correcto: `Chase` duró 25,06 s y pasó a `Search (chase timed out)`. Siguió 5,02 s en `Search` con `Seeing` verdadero sin interrupción, sin `Chase` y sin ataques |
+| Fallo 2, reanudación: Player1 se oculta 0,6 s (`Seeing` falso) y vuelve a aparecer | Correcto: `Chase (found by sight)` a los 0,13 s |
+| Fallo 2, primera pasada, sin registro de `Seeing` | La persecución duró 25,17 s y se reanudó 7,17 s después del límite; en esa ventana hubo 6 lecturas sin visión (la criatura giró al cambiar de punto de búsqueda), así que no sirve como prueba limpia y se repitió como figura arriba |
+| Fallo 3 en vivo | 245 rutas calculadas y 2 respuestas tardías descartadas (`StaleRoutes`) en la sesión; El Eco siguió llegando a sus destinos. La Salida del servidor solo mostró transiciones `[THE_LAST_SHIFT][ECHO]` y el aviso ajeno del recurso `203785492` |
+| Avisos con dos clientes: Player1 a 32,6 studs y Player2 a 108 o más durante 45 s | Correcto: Player1 recibió 21 avisos (`cueId` y `position`; `seconds` solo en los 5 `attack_windup`) y Player2 ninguno |
+| Criatura apagada (sin el atributo, Play simple) | Correcto: sin recinto, sin rig, sin `EchoDebug`; arranque de servidor y cliente sin errores |
+
+En el escenario de avisos Player1 quedó quieto y anclado dentro de la zona de búsqueda: El Eco lo encontró y lo golpeó cada 7 s aproximadamente (`Cooldown → Search → Chase → Attack`). Es el comportamiento que ya describen las reglas para un objetivo que no se mueve, no un cambio de esta corrección.
+
+**Limitaciones.** El fallo 3 depende de cuánto tarde `ComputeAsync`; en el recinto no se puede forzar, así que el éxito y el fallo tardíos se cubren con `MonsterService.spec` y en vivo solo se observó que ocurren y se descartan. Si dos jugadores a la vista se alternan como el más cercano, el tiempo de observación se reinicia en cada cambio; la exposición por cercanía no cambia. El estado de CI del PR se anota en la entrega: desde este equipo no hay GitHub CLI.
+
 ## Estado de la primera entrega
 
 Los seis cambios están hechos y cada uno cumplió su criterio de salida en el recinto. Queda fuera de esta entrega, y pendiente:
 
 - Una partida manejada por una persona dentro del recinto: todo se midió con scripts que mueven al personaje desde el servidor.
-- Avisos con varios clientes, y El Eco con más de un jugador a la vez.
+- El Eco con más de dos jugadores, y con jugadores que se muevan por su cuenta. Con dos clientes se comprobaron el cambio de objetivo observado y el alcance de los avisos.
 - La integración en Complejo Vesper, que espera a la revisión de esta entrega y a las decisiones abiertas de [`DECISIONS.md`](../design/DECISIONS.md).
 - Modelo, animación y sonido de la criatura; hoy es un bloque sin colisión.
 - La validación del ciclo básico en móvil, mando, red lenta y con jugadores reales. Una prueba parcial en iPhone XR llegó al briefing con 180 ms por dirección, sin certificar el ciclo completo.

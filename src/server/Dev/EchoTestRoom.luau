@@ -9,7 +9,7 @@
 --   NoiseAt (Vector3, enclosure-local X/Z)  -> a DevPing noise there, through NoiseService
 --   BlockA, BlockB (boolean)               -> closes that doorway
 -- The same folder mirrors State, Reason, PathComputes, Position, Seeing, NoiseRequests, AttacksLanded,
--- AttacksMissed, NoiseMemory, HasClue and Restarts for reading.
+-- AttacksMissed, NoiseMemory, HasClue, Restarts and StaleRoutes for reading.
 -- El Eco's memory lasts one expedition: whenever MatchService reports a new run, the creature is stopped and
 -- started again from its spawn with nothing remembered.
 -- Inside the enclosure every living player can be seen and may send RequestNoiseAction. A hit incapacitates at once
@@ -162,6 +162,7 @@ function EchoTestRoom.start()
 				debugFolder:SetAttribute("State", debug.state)
 				debugFolder:SetAttribute("Reason", debug.reason)
 				debugFolder:SetAttribute("PathComputes", debug.pathComputes)
+				debugFolder:SetAttribute("StaleRoutes", debug.staleRoutes)
 				debugFolder:SetAttribute("Position", debug.position - ORIGIN)
 				debugFolder:SetAttribute("Seeing", debug.seeing)
 				debugFolder:SetAttribute("NoiseRequests", NoiseService.getAcceptedRequests())
