@@ -227,6 +227,8 @@ Las tres suites siguen pasando (52, 25 y 46 comprobaciones).
 
 El caso 3 recorre el ciclo por la vía del tiempo agotado. La vía de éxito con extracción no se repitió en esta rama; quedó certificada en `main` con 1, 2 y 5 clientes (ver [`MAPA_A.md`](MAPA_A.md)) y esta rama no toca esos archivos.
 
+`codex review --base origin/main` sobre la rama completa, S3-01 a S3-06: sin hallazgos.
+
 ## Estado de la primera entrega
 
 Los seis cambios están hechos y cada uno cumplió su criterio de salida en el recinto. Queda fuera de esta entrega, y pendiente:
@@ -235,4 +237,4 @@ Los seis cambios están hechos y cada uno cumplió su criterio de salida en el r
 - Avisos con varios clientes, y El Eco con más de un jugador a la vez.
 - La integración en Complejo Vesper, que espera a la revisión de esta entrega y a las decisiones abiertas de [`DECISIONS.md`](../design/DECISIONS.md).
 - Modelo, animación y sonido de la criatura; hoy es un bloque sin colisión.
-- La validación del ciclo básico en móvil, mando, red lenta y con jugadores reales. Una prueba parcial en iPhone XR llegó al briefing con 180 ms por dirección, sin certificar el ciclo completo. 
+- La validación del ciclo básico en móvil, mando, red lenta y con jugadores reales. Una prueba parcial en iPhone XR llegó al briefing con 180 ms por dirección, sin certificar el ciclo completo.
