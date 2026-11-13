@@ -130,6 +130,8 @@ Un cliente, Play simple, una sola sesión de Studio. Las solicitudes de ruido se
 | 7 | Correcto: a 107 studs la solicitud se aceptó (`NoiseRequests` = 2) y El Eco siguió en `Patrol` |
 | 8 | Correcto: sin recinto, rig ni `EchoDebug`; una solicitud válida y otra inválida no produjeron nada; `BRIEFING → INSERTION → ACTIVE` con 7 objetos del run |
 
+`codex review --base origin/main` sobre S3-01 a S3-03: sin hallazgos.
+
 Al arrancar el recinto, El Eco vio al jugador recién aparecido y lo atacó antes de que empezara la prueba; al mover al jugador, el golpe falló (`attack missed`), como debe.
 
 Sin ejecutar todavía: efecto del ataque, pérdida de rastro medida, avisos de cliente y reinicio de expedición (S3-04 a S3-06), y el ciclo base completo hasta la extracción con esta rama. Sigue abierta la validación del ciclo básico en móvil, mando, red lenta y con jugadores reales; una prueba parcial en iPhone XR llegó al briefing con 180 ms por dirección, sin certificar el ciclo completo.
