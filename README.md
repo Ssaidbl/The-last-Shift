@@ -6,7 +6,7 @@ Repositorio de trabajo para una experiencia cooperativa de terror para Roblox.
 
 El GDD v1.2 y los documentos de diseño originales están en [`docs/design/`](docs/design/). El proyecto conserva `src/shared`, `src/server` y `src/client` como base de Rojo. El Starter v0.1 queda como referencia de diseño.
 
-**Sprint 2 (fase 1 «Core Loop») está integrado en `main`: hay un prototipo jugable de principio a fin, sin El Eco y sin progreso persistente.** El mapa A «Doble anillo» está integrado en `main` desde el [PR #12](https://github.com/Ssaidbl/The-last-Shift/pull/12) y sustituye al graybox inicial.
+**Sprint 2 (fase 1 «Core Loop») está integrado en `main`: hay un prototipo jugable de principio a fin, sin El Eco y sin progreso persistente.** El mapa A «Doble anillo» está integrado en `main` desde el [PR #12](https://github.com/Ssaidbl/The-last-Shift/pull/12) y sustituye al graybox inicial. La primera entrega de Sprint 3 (El Eco en un recinto de prueba aislado, desactivado por defecto) está en revisión en la rama `feature/s3-el-eco`; El Eco todavía no forma parte de Complejo Vesper.
 
 Qué incluye:
 

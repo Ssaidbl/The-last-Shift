@@ -54,6 +54,8 @@ export type Debug = {
 	position: Vector3,
 	pathComputes: number,
 	seeing: boolean,
+	noiseCount: number, -- the expedition memory: both are empty right after a start
+	hasClue: boolean,
 	transitions: { string },
 }
 
@@ -428,6 +430,8 @@ function MonsterService.getDebug(): Debug?
 		position = floorPosition(run),
 		pathComputes = run.pathComputes,
 		seeing = run.seeing,
+		noiseCount = run.memory.noiseCount,
+		hasClue = run.memory.clue ~= nil,
 		transitions = table.clone(run.transitions),
 	}
 end

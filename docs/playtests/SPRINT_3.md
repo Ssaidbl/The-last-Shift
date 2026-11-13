@@ -13,7 +13,7 @@ Cada cambio es pequeño, se puede revisar solo y no pasa al siguiente sin cumpli
 | S3-03 | Sensores validados por servidor: visión (cono y línea de visión) y `NoiseService` | No ve a través de un muro; un ruido lo lleva a `Investigate`; `RequestNoiseAction` solo acepta tipos permitidos, con límite de frecuencia y posición derivada en servidor | Hecho |
 | S3-04 | Ciclo completo en el recinto: `Stalk`, `Chase`, `Attack` y `Cooldown`, con registro de transiciones | Reacciona a pistas, pierde el rastro y vuelve a buscar; aviso antes del ataque y recuperación después; ninguna persecución permanente | Hecho |
 | S3-05 | Avisos de cliente por `MonsterCue` | El cliente muestra el aviso previo al ataque sin recibir estado interno ni posiciones de la IA | Hecho |
-| S3-06 | Reinicio por expedición, criatura desactivada por defecto y cierre | Una expedición nueva empieza con memoria vacía; con la criatura desactivada el ciclo base se completa; revisión de Codex atendida | Pendiente |
+| S3-06 | Reinicio por expedición, criatura desactivada por defecto y cierre | Una expedición nueva empieza con memoria vacía; con la criatura desactivada el ciclo base se completa; revisión de Codex atendida | Hecho |
 
 El recinto y la criatura solo se activan en Studio y con el atributo `EchoTestRoom` en el `Workspace` de la copia local; por defecto no existen.
 
@@ -40,7 +40,8 @@ El recinto y la criatura solo se activan en Studio y con el atributo `EchoTestRo
 
 6. **Avisos:** en el recinto, acércate a El Eco y mira la línea de texto de la parte superior de la pantalla (`PlayerGui.EchoCues`). Para ver exactamente qué llega, conecta en la barra de comandos del cliente `game.ReplicatedStorage.Remotes.MonsterCue.OnClientEvent:Connect(print)`.
 
-La prueba de reinicio de expedición se añadirá aquí con el cambio S3-06.
+7. **Reinicio:** en el recinto, haz ruido varias veces con el gancho `NoiseAt` hasta que `NoiseMemory` suba, e inicia una expedición desde el cliente (`game.ReplicatedStorage.Remotes.RequestStartExpedition:FireServer()`). `Restarts` debe pasar a 1 y `NoiseMemory` a 0, con El Eco de vuelta en su punto de inicio.
+8. **Ciclo base completo con la criatura apagada:** como en [`SPRINT_2.md`](SPRINT_2.md), acorta los tiempos de `GameConfig` solo en la copia local y no la guardes.
 
 ## Casos de S3-01
 
@@ -106,6 +107,16 @@ La prueba de reinicio de expedición se añadirá aquí con el cambio S3-06.
 | 5 | Presentación | La etiqueta `PlayerGui.EchoCues.Cue` muestra el texto del aviso |
 | 6 | El cliente dispara `MonsterCue` hacia el servidor | No pasa nada: ni errores ni cambios en la criatura |
 | 7 | Criatura apagada | El cliente arranca con el controlador nuevo, no recibe avisos y el ciclo base llega a `ACTIVE` |
+
+## Casos de S3-06
+
+| # | Caso | Esperado |
+|---|---|---|
+| 1 | En el recinto, con memoria acumulada, empieza una expedición nueva | La criatura se detiene y vuelve a empezar: `Patrol`, sin pista, memoria de ruido a 0, en su punto de inicio y un solo rig |
+| 2 | Después del reinicio | No se reinicia otra vez durante la misma expedición; un ruido nuevo la lleva a `Investigate` y cuenta desde 1 |
+| 3 | Criatura apagada, expedición completa | `BRIEFING → INSERTION → ACTIVE → FAILED → RESULTS → WAITING` sin avisos de criatura |
+| 4 | Criatura apagada, segunda expedición seguida | Arranca y llega a `ACTIVE` |
+| 5 | Archivos del ciclo base | Sin cambios respecto a `origin/main` |
 
 ## Última ejecución
 
@@ -200,4 +211,28 @@ Las tres suites siguen pasando (52, 25 y 46 comprobaciones).
 
 Con un solo cliente no se pudo comprobar que, de dos jugadores, solo reciba el aviso el que está cerca; el alcance se midió con el mismo jugador lejos y cerca.
 
-Sin ejecutar todavía: reinicio de expedición (S3-06), avisos con varios clientes, una partida manejada por una persona dentro del recinto, y el ciclo base completo hasta la extracción con esta rama. Sigue abierta la validación del ciclo básico en móvil, mando, red lenta y con jugadores reales; una prueba parcial en iPhone XR llegó al briefing con 180 ms por dirección, sin certificar el ciclo completo.
+### S3-06, reinicio y cierre
+
+Un cliente, Play simple, una sola sesión de Studio, con scripts; no lo observó una persona.
+
+| Caso | Resultado |
+|---|---|
+| 1 | Correcto: antes, `Investigate`, memoria de ruido 3, con pista, en (58, 24). Tras `RequestStartExpedition`: `Patrol`, memoria 0, sin pista, en (−45, −25), un rig, 1 reinicio. La Salida registró `[ECHO] stopped` y `[ECHO] started in Patrol with 4 nodes` justo después de `entered BRIEFING` |
+| 2 | Correcto: tras un ruido, `Investigate` con memoria 1; 3 s después seguía en 1 reinicio |
+| 3 | Correcto, con `BriefingSeconds` 5, `ActiveSeconds` 12 y `ResultsSeconds` 5 solo en la copia local sin guardar: `BRIEFING` 0 s, `INSERTION` y `ACTIVE` 5 s, `FAILED` y `RESULTS` 17 s con `failure/time`, `WAITING` 22 s; el servidor registró `cleaned up; session is WAITING`; 0 avisos de criatura |
+| 4 | Correcto: segunda expedición con otro `runId`, `ACTIVE` a los 5 s de pedirla |
+| 5 | Correcto: `git diff origin/main` no muestra cambios en `MatchService`, `ObjectiveService`, `MapService`, `GameStateService`, `MatchRules`, `Map/`, `Shared/Config`, `HudController` ni `InteractionController` |
+
+Las tres suites siguen pasando (52, 25 y 46 comprobaciones).
+
+El caso 3 recorre el ciclo por la vía del tiempo agotado. La vía de éxito con extracción no se repitió en esta rama; quedó certificada en `main` con 1, 2 y 5 clientes (ver [`MAPA_A.md`](MAPA_A.md)) y esta rama no toca esos archivos.
+
+## Estado de la primera entrega
+
+Los seis cambios están hechos y cada uno cumplió su criterio de salida en el recinto. Queda fuera de esta entrega, y pendiente:
+
+- Una partida manejada por una persona dentro del recinto: todo se midió con scripts que mueven al personaje desde el servidor.
+- Avisos con varios clientes, y El Eco con más de un jugador a la vez.
+- La integración en Complejo Vesper, que espera a la revisión de esta entrega y a las decisiones abiertas de [`DECISIONS.md`](../design/DECISIONS.md).
+- Modelo, animación y sonido de la criatura; hoy es un bloque sin colisión.
+- La validación del ciclo básico en móvil, mando, red lenta y con jugadores reales. Una prueba parcial en iPhone XR llegó al briefing con 180 ms por dirección, sin certificar el ciclo completo. 

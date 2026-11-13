@@ -150,9 +150,9 @@ The Sprint 2 graybox was a straight spine with two branches: measured on its own
 - Passages are at least 7 studs clear. El Eco's size is undefined; a wider agent would need maintenance, the gallery and the archive shelves revisited.
 - Sight lines and cover assume the first-person camera, which is not implemented yet.
 
-## Temporary implementation choices (Sprint 3 — El Eco, in progress)
+## Temporary implementation choices (Sprint 3 — El Eco, first delivery in review)
 
-Sprint 3 is GDD phase 2. Its first delivery is an isolated test enclosure; El Eco is not part of Complejo Vesper until that delivery has been reviewed. Plan, exit criteria and test results: [`docs/playtests/SPRINT_3.md`](../playtests/SPRINT_3.md).
+Sprint 3 is GDD phase 2. Its first delivery is an isolated test enclosure; El Eco is not part of Complejo Vesper until that delivery has been reviewed and the open decisions below are settled. Plan, exit criteria and test results: [`docs/playtests/SPRINT_3.md`](../playtests/SPRINT_3.md).
 
 ### Approved by the user for the test enclosure (13 November 2026)
 
@@ -180,6 +180,7 @@ Sprint 3 is GDD phase 2. Its first delivery is an isolated test enclosure; El Ec
 - **Attack:** `MonsterService` reports the end of every wind-up to its caller as `onAttack(targetId, hit)` and applies nothing itself, so the effect stays a decision of whoever starts the creature. A dead character is no longer a target.
 - **Cues:** on every transition `MonsterService` fires the existing `MonsterCue` remote, only to the players within `CueRadius` of the creature, measured on the server. The payload (`Shared.Types.RemoteRequests.MonsterCue`) is a cue id, the creature's own position and, for the attack wind-up, how long the warning lasts. It never carries a target, a clue position or a timer other than that warning. There is one cue per state, so a nearby player can tell what the creature is visibly doing; that is the readable telegraph and signalled pressure GDD section 6 asks for.
 - **Cue presentation:** `Client.Controllers.EchoCueController` shows a placeholder line of text per cue and ignores anything that is not a known cue. No sound, animation or camera effect yet. The server does not listen to `MonsterCue`, so a client cannot emit cues or steer the creature through it.
+- **Expedition boundary:** `MonsterService.stop` followed by `start` is a new creature with an empty memory, back at its spawn, with pending noises dropped. The enclosure does that whenever `MatchService.getContext()` reports a new `runId`, so the memory never outlives an expedition. It reads the existing interface; `MatchService` and `GameStateService` are not modified.
 - **Test enclosure:** `Server.Dev.EchoTestRoom` builds two rooms joined by two doorways, 600 studs east of Vesper. The bootstrap starts it only when `RunService:IsStudio()` is true and the place sets the Workspace attribute `EchoTestRoom`; a published server never builds it, and the repository's own project file does not set the attribute. Its test hooks and the state mirror are attributes on `ServerStorage.EchoDebug`, which does not replicate. Testers start in a walled corner that no patrol leg looks into; the first version started them in the open and the creature caught them on every respawn.
 
 ### Temporary values, not approved balance
@@ -188,11 +189,15 @@ Every number in `EchoConfig` is a placeholder for the test enclosure. None of th
 
 ### Decisions still open (they change gameplay)
 
+None of these blocks the enclosure; each one must be settled before El Eco enters Complejo Vesper.
+
 - What an attack does to a player in Complejo Vesper (the enclosure incapacitates at once), and whether rescue exists.
 - El Eco's size and speeds, view range and angle, and hearing radius per noise.
 - Which player actions make noise. The GDD lists running, doors, tools and dropped items; none of them exists yet, and there is no sprint. The only noise type is `DevPing`, a placeholder that exists to exercise the pipeline in the enclosure; no player action sends it.
 - Whether El Eco sees through glass. Today it does not: the sight raycast stops at any solid part.
 - How cues look and sound on the client, which cues players should get at all, and how far they carry. Today there is placeholder text for all seven states within 90 studs.
+- When El Eco exists during an expedition (from insertion, or later), where it starts, and where players are inserted or respawn relative to its patrol. In the enclosure, starting in the open got the tester caught on every respawn.
+- Patrol nodes, speeds and search radius for Complejo Vesper's rooms and corridors, some of which are 8 studs wide.
 
 ## Change-control rule
 

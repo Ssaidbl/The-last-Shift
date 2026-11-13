@@ -8,8 +8,10 @@
 -- folder ServerStorage.EchoDebug, so nothing here replicates to clients:
 --   NoiseAt (Vector3, enclosure-local X/Z)  -> a DevPing noise there, through NoiseService
 --   BlockA, BlockB (boolean)               -> closes that doorway
--- The same folder mirrors State, Reason, PathComputes, Position, Seeing, NoiseRequests, AttacksLanded and
--- AttacksMissed for reading.
+-- The same folder mirrors State, Reason, PathComputes, Position, Seeing, NoiseRequests, AttacksLanded,
+-- AttacksMissed, NoiseMemory, HasClue and Restarts for reading.
+-- El Eco's memory lasts one expedition: whenever MatchService reports a new run, the creature is stopped and
+-- started again from its spawn with nothing remembered.
 -- Inside the enclosure every living player can be seen and may send RequestNoiseAction. A hit incapacitates at once
 -- (the character dies and respawns here): a temporary choice for this enclosure, recorded in DECISIONS.md.
 
@@ -21,6 +23,7 @@ local Workspace = game:GetService("Workspace")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = require(ReplicatedStorage.Shared)
+local MatchService = require(script.Parent.Parent.Services.MatchService)
 local MonsterService = require(script.Parent.Parent.Services.MonsterService)
 local NoiseService = require(script.Parent.Parent.Services.NoiseService)
 
@@ -93,6 +96,7 @@ function EchoTestRoom.start()
 	debugFolder:SetAttribute("BlockB", false)
 	debugFolder:SetAttribute("AttacksLanded", 0)
 	debugFolder:SetAttribute("AttacksMissed", 0)
+	debugFolder:SetAttribute("Restarts", 0)
 	debugFolder.Parent = ServerStorage
 	for name, blocker in blockers do
 		debugFolder:GetAttributeChangedSignal(name):Connect(function()
@@ -114,7 +118,7 @@ function EchoTestRoom.start()
 	NoiseService.init(remotes, function(_player: Player): boolean
 		return true
 	end)
-	MonsterService.start({
+	local options: MonsterService.StartOptions = {
 		spawn = patrol[1],
 		patrol = patrol,
 		parent = model,
@@ -137,11 +141,22 @@ function EchoTestRoom.start()
 			end
 			return targets
 		end,
-	})
+	}
+	MonsterService.start(options)
 
 	-- Mirror the creature's state for whoever is testing; ServerStorage does not replicate.
+	local lastRunId: string? = nil
 	task.spawn(function()
 		while debugFolder.Parent do
+			-- A new expedition is a new memory: nothing learned in the previous run carries over.
+			local context = MatchService.getContext()
+			local runId = if context then context.runId else nil
+			if runId and runId ~= lastRunId then
+				MonsterService.stop()
+				MonsterService.start(options)
+				debugFolder:SetAttribute("Restarts", (debugFolder:GetAttribute("Restarts") :: number) + 1)
+			end
+			lastRunId = runId or lastRunId
 			local debug = MonsterService.getDebug()
 			if debug then
 				debugFolder:SetAttribute("State", debug.state)
@@ -150,6 +165,8 @@ function EchoTestRoom.start()
 				debugFolder:SetAttribute("Position", debug.position - ORIGIN)
 				debugFolder:SetAttribute("Seeing", debug.seeing)
 				debugFolder:SetAttribute("NoiseRequests", NoiseService.getAcceptedRequests())
+				debugFolder:SetAttribute("NoiseMemory", debug.noiseCount)
+				debugFolder:SetAttribute("HasClue", debug.hasClue)
 			end
 			task.wait(0.1)
 		end
