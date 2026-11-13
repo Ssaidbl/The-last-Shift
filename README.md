@@ -92,7 +92,7 @@ Si Studio agota el tiempo de espera con la configuración predeterminada en Wind
 
 ### Pruebas
 
-- **Lógica:** `tests/MatchRules.spec.luau` valida la selección de objetivos, reglas, mapa y contrato de remotos en Studio; CI revisa su formato y lint. Tras sincronizar o abrir un `rojo build`, pega su contenido en la barra de comandos de Studio en modo edición; debe imprimir `[THE_LAST_SHIFT][TEST] MatchRules.spec PASS (46 checks)`. `tests/EchoRules.spec.luau` valida de la misma forma las reglas de decisión de El Eco (Sprint 3, en curso) y debe imprimir `EchoRules.spec PASS (52 checks)`; plan y resultados en [`docs/playtests/SPRINT_3.md`](docs/playtests/SPRINT_3.md).
+- **Lógica:** `tests/MatchRules.spec.luau` valida la selección de objetivos, reglas, mapa y contrato de remotos en Studio; CI revisa su formato y lint. Tras sincronizar o abrir un `rojo build`, pega su contenido en la barra de comandos de Studio en modo edición; debe imprimir `[THE_LAST_SHIFT][TEST] MatchRules.spec PASS (46 checks)`. `tests/EchoRules.spec.luau` valida de la misma forma las reglas de decisión de El Eco (Sprint 3, en curso) y debe imprimir `EchoRules.spec PASS (52 checks)`, y `tests/EchoSenses.spec.luau` sus sentidos y la validación de `RequestNoiseAction` (`EchoSenses.spec PASS (25 checks)`); plan y resultados en [`docs/playtests/SPRINT_3.md`](docs/playtests/SPRINT_3.md).
 - **Juego y multijugador:** sigue [`docs/playtests/SPRINT_2.md`](docs/playtests/SPRINT_2.md), que también registra los resultados de la última ejecución. Usa **Prueba → Servidor y clientes** con 1, 2 y 5 clientes. Para acelerar las pruebas, puedes bajar los tiempos de `Shared.Config.GameConfig` solo en la copia local, sin guardarla.
 
 ## Conexiones

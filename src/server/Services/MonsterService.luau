@@ -1,24 +1,32 @@
 --!strict
 
--- Runs El Eco on the server (GDD v1.2 section 6, ARCHITECTURE sections 5 and 8): it feeds server-confirmed percepts
--- to Logic/EchoRules, moves a temporary rig along PathfindingService routes and logs every transition.
+-- Runs El Eco on the server (GDD v1.2 section 6, ARCHITECTURE sections 5 and 8): it turns what the creature can
+-- see and hear into server-confirmed percepts for Logic/EchoRules, moves a temporary rig along PathfindingService
+-- routes and logs every transition.
 -- Server-only singleton. Nothing starts it by default: a caller decides where and when the creature exists.
 
 local PathfindingService = game:GetService("PathfindingService")
 local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
 
 local Config = require(script.Parent.Parent.Config.EchoConfig)
 local EchoRules = require(script.Parent.Parent.Logic.EchoRules)
+local EchoSenses = require(script.Parent.Parent.Logic.EchoSenses)
+local NoiseService = require(script.Parent.NoiseService)
 
 local LOG_PREFIX = "[THE_LAST_SHIFT][ECHO]"
 local RIG_SIZE = Vector3.new(3, Config.AgentHeight, 3)
 local LOG_LIMIT = 50
 local WAYPOINT_REACHED = 0.25
 
+-- Someone the creature may see. The server reads the position from the character itself.
+export type Target = { id: number, character: Model }
+
 export type StartOptions = {
 	spawn: Vector3, -- floor-level position
 	patrol: { Vector3 }, -- floor-level nodes, walked in order
 	parent: Instance,
+	targets: () -> { Target }, -- who can be seen right now; the caller applies phase and party rules
 	random: Random?,
 }
 
@@ -28,6 +36,7 @@ export type Debug = {
 	reason: string?,
 	position: Vector3,
 	pathComputes: number,
+	seeing: boolean,
 	transitions: { string },
 }
 
@@ -47,7 +56,9 @@ type Run = {
 	pathComputes: number,
 	arrived: boolean,
 	blocked: boolean,
-	heard: Vector3?,
+	targets: () -> { Target },
+	sightParams: RaycastParams,
+	seeing: boolean,
 	searchPoint: Vector3?,
 	facing: Vector3,
 	sinceTick: number,
@@ -184,17 +195,66 @@ local function move(run: Run, dt: number)
 	end
 end
 
+-- The closest living target inside the view cone with nothing between it and the creature's eyes.
+-- Walls, cover and glass all block the ray; other characters do not.
+local function see(run: Run): { targetId: number, position: Vector3, distance: number }?
+	local feet = floorPosition(run)
+	local eye = feet + Vector3.new(0, Config.EyeHeight, 0)
+	local targets = run.targets()
+	local characters: { Instance } = {}
+	for _, target in targets do
+		table.insert(characters, target.character)
+	end
+	run.sightParams.FilterDescendantsInstances = characters
+
+	local best = nil
+	for _, target in targets do
+		local root = target.character:FindFirstChild("HumanoidRootPart")
+		local humanoid = target.character:FindFirstChildOfClass("Humanoid")
+		if root and root:IsA("BasePart") and humanoid and humanoid.Health > 0 then
+			local position = root.Position
+			local inCone =
+				EchoSenses.inViewCone(eye, run.facing, position, Config.VisionRange, Config.VisionHalfAngleDegrees)
+			if inCone and Workspace:Raycast(eye, position - eye, run.sightParams) == nil then
+				local distance = Vector3.new(position.X - feet.X, 0, position.Z - feet.Z).Magnitude
+				if not best or distance < best.distance then
+					-- Maps have a single level, so the target's floor point is at the creature's own height.
+					best = {
+						targetId = target.id,
+						position = Vector3.new(position.X, feet.Y, position.Z),
+						distance = distance,
+					}
+				end
+			end
+		end
+	end
+	return best
+end
+
+-- The nearest noise since the last tick that carries as far as the creature.
+local function hear(run: Run): { position: Vector3 }?
+	local feet = floorPosition(run)
+	local nearest, nearestDistance = nil, math.huge
+	for _, noise in NoiseService.drain() do
+		local distance = Vector3.new(noise.position.X - feet.X, 0, noise.position.Z - feet.Z).Magnitude
+		if EchoSenses.audible(feet, noise.position, noise.radius) and distance < nearestDistance then
+			nearest, nearestDistance = Vector3.new(noise.position.X, feet.Y, noise.position.Z), distance
+		end
+	end
+	return if nearest then { position = nearest } else nil
+end
+
 local function decide(run: Run, now: number)
 	local memory = run.memory
-	local heard = run.heard
+	local seen = see(run)
+	run.seeing = seen ~= nil
 	local result = EchoRules.step(memory, {
-		seen = nil, -- vision arrives with the sensors (S3-03)
-		heard = if heard then { position = heard } else nil,
+		seen = seen,
+		heard = hear(run),
 		arrived = run.arrived,
 		blocked = run.blocked,
 		at = floorPosition(run),
 	}, now, Config)
-	run.heard = nil
 	local wasBlocked = run.blocked
 	run.blocked = false
 
@@ -219,6 +279,16 @@ local function decide(run: Run, now: number)
 		run.arrived = false
 		clearRoute(run)
 	end
+	-- While it stands watching or winding up, it turns toward the last confirmed position. Turning is not moving.
+	local clue = memory.clue
+	if clue and (memory.state == "Stalk" or memory.state == "Attack") then
+		local feet = floorPosition(run)
+		local toward = Vector3.new(clue.position.X - feet.X, 0, clue.position.Z - feet.Z)
+		if toward.Magnitude > 0.5 then
+			run.facing = toward.Unit
+			run.rig.CFrame = CFrame.lookAt(run.rig.Position, run.rig.Position + run.facing)
+		end
+	end
 	requestPath(run, destinationFor(run), now)
 end
 
@@ -241,6 +311,10 @@ function MonsterService.start(options: StartOptions)
 	rig.CFrame = CFrame.new(options.spawn + Vector3.new(0, RIG_SIZE.Y / 2, 0))
 	rig.Parent = options.parent
 
+	local sightParams = RaycastParams.new()
+	sightParams.FilterType = Enum.RaycastFilterType.Exclude
+	NoiseService.reset() -- a new creature starts with nothing heard
+
 	local now = os.clock()
 	local run: Run = {
 		rig = rig,
@@ -255,6 +329,9 @@ function MonsterService.start(options: StartOptions)
 		pathComputes = 0,
 		arrived = false,
 		blocked = false,
+		targets = options.targets,
+		sightParams = sightParams,
+		seeing = false,
 		facing = Vector3.new(0, 0, -1),
 		sinceTick = 0,
 		transitions = {},
@@ -289,14 +366,6 @@ function MonsterService.stop()
 	print(`{LOG_PREFIX} stopped`)
 end
 
--- A trusted, server-derived noise position. The newest one before the next tick wins.
-function MonsterService.hear(position: Vector3)
-	local run = current
-	if run then
-		run.heard = position
-	end
-end
-
 function MonsterService.getDebug(): Debug?
 	local run = current
 	if not run then
@@ -307,6 +376,7 @@ function MonsterService.getDebug(): Debug?
 		reason = run.reason,
 		position = floorPosition(run),
 		pathComputes = run.pathComputes,
+		seeing = run.seeing,
 		transitions = table.clone(run.transitions),
 	}
 end

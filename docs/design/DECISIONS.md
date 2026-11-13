@@ -170,6 +170,9 @@ Sprint 3 is GDD phase 2. Its first delivery is an isolated test enclosure; El Ec
 - **Runtime:** `Server.Services.MonsterService` (the name ARCHITECTURE section 5 gives it) steps the rules on a fixed tick, moves the creature and logs every transition with its reason under `[THE_LAST_SHIFT][ECHO]`. Nothing starts it by default.
 - **Temporary rig:** one anchored block with no collision, moved by the server along the route by at most `speed × dt` per frame, so it cannot jump or teleport. It has no model, animation or sound, and players can walk through it.
 - **Navigation:** `PathfindingService`, with at most one request per `RepathSeconds` and none while the destination moved less than `RepathDistance`. A route that closes ahead (`Path.Blocked`) is dropped and requested again under the same limit. With no route, the rules fall back to `Search` centred on where the creature stands; a patrol node that cannot be reached is skipped.
+- **Vision:** a cone on the X/Z plane from the creature's eyes (`Logic.EchoSenses`), then one raycast per candidate from `MonsterService`. Anything solid blocks it, glass included; other characters do not. The caller of `MonsterService.start` supplies who can be seen, so phase and party rules stay outside the creature.
+- **Noise:** `Server.Services.NoiseService` keeps a bounded queue of noises, each a type from `EchoConfig.NoiseTypes` and a position the server derived. El Eco drains it every tick and reacts to the nearest one that carries as far as it stands.
+- **`RequestNoiseAction`:** connected only by whoever calls `NoiseService.init`, with a predicate for who may make noise; by default nothing listens to the remote, as before. A request is rate limited per player first, then must be exactly one short string naming a noise marked `client`, from a living character. The position is the character's, read on the server; an extra argument such as a position rejects the request. Rejections are silent.
 - **Test enclosure:** `Server.Dev.EchoTestRoom` builds two rooms joined by two doorways, 600 studs east of Vesper. The bootstrap starts it only when `RunService:IsStudio()` is true and the place sets the Workspace attribute `EchoTestRoom`; a published server never builds it, and the repository's own project file does not set the attribute. Its test hooks and the state mirror are attributes on `ServerStorage.EchoDebug`, which does not replicate.
 
 ### Temporary values, not approved balance
@@ -180,8 +183,8 @@ Every number in `EchoConfig` is a placeholder for the test enclosure. None of th
 
 - What an attack does to a player (incapacitate at once, or damage), and whether rescue exists.
 - El Eco's size and speeds, view range and angle, and hearing radius per noise.
-- Which player actions make noise. The GDD lists running, doors, tools and dropped items; none of them exists yet, and there is no sprint. Until S3-03, the only noise is the enclosure's test hook.
-- Whether El Eco sees through glass.
+- Which player actions make noise. The GDD lists running, doors, tools and dropped items; none of them exists yet, and there is no sprint. The only noise type is `DevPing`, a placeholder that exists to exercise the pipeline in the enclosure; no player action sends it.
+- Whether El Eco sees through glass. Today it does not: the sight raycast stops at any solid part.
 - How cues look and sound on the client; the `MonsterCue` contract only allows presentation-safe parameters.
 
 ## Change-control rule

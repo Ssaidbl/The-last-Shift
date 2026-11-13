@@ -10,7 +10,7 @@ Cada cambio es pequeño, se puede revisar solo y no pasa al siguiente sin cumpli
 |---|---|---|---|
 | S3-01 | Reglas de decisión sin instancias (`EchoRules`), configuración de servidor (`EchoConfig`) y sus pruebas | `EchoRules.spec` pasa en Studio; build, formato y lint correctos; el ciclo base arranca igual | Hecho |
 | S3-02 | Recinto de desarrollo, rig temporal y movimiento con `PathfindingService` | Sin estímulos patrulla sus nodos; no recalcula ruta más de una vez por intervalo; con la ruta bloqueada usa la alternativa o cae a `Search` sin atascarse; nunca se desplaza más de lo que permite su velocidad | Hecho |
-| S3-03 | Sensores validados por servidor: visión (cono y línea de visión) y `NoiseService` | No ve a través de un muro; un ruido lo lleva a `Investigate`; `RequestNoiseAction` solo acepta tipos permitidos, con límite de frecuencia y posición derivada en servidor | Pendiente |
+| S3-03 | Sensores validados por servidor: visión (cono y línea de visión) y `NoiseService` | No ve a través de un muro; un ruido lo lleva a `Investigate`; `RequestNoiseAction` solo acepta tipos permitidos, con límite de frecuencia y posición derivada en servidor | Hecho |
 | S3-04 | Ciclo completo en el recinto: `Stalk`, `Chase`, `Attack` y `Cooldown`, con registro de transiciones | Reacciona a pistas, pierde el rastro y vuelve a buscar; aviso antes del ataque y recuperación después; ninguna persecución permanente | Pendiente |
 | S3-05 | Avisos de cliente por `MonsterCue` | El cliente muestra el aviso previo al ataque sin recibir estado interno ni posiciones de la IA | Pendiente |
 | S3-06 | Reinicio por expedición, criatura desactivada por defecto y cierre | Una expedición nueva empieza con memoria vacía; con la criatura desactivada el ciclo base se completa; revisión de Codex atendida | Pendiente |
@@ -31,9 +31,14 @@ El recinto y la criatura solo se activan en Studio y con el atributo `EchoTestRo
    print(debug:GetAttribute("State"), debug:GetAttribute("Reason"), debug:GetAttribute("PathComputes"))
    ```
 
-   La Salida del servidor registra cada transición como `[THE_LAST_SHIFT][ECHO] -> Estado (motivo)`.
+   La Salida del servidor registra cada transición como `[THE_LAST_SHIFT][ECHO] -> Estado (motivo)`. `EchoDebug` refleja además `Seeing` (si ve a alguien en este instante) y `NoiseRequests` (solicitudes de ruido aceptadas).
+5. **Sentidos:** `tests/EchoSenses.spec.luau` en modo edición; resultado esperado `EchoSenses.spec PASS (25 checks)`. En el recinto, mueve al personaje desde el servidor con `character:PivotTo(CFrame.new(Vector3.new(600, 0, 0) + posición))` y lee `Seeing`. El muro de prueba está en x = −30, z de −10 a 10 (coordenadas del recinto). Para el remote, desde la barra de comandos del cliente:
 
-Las pruebas de visión con muro, pérdida de rastro, aviso y recuperación tras ataque y reinicio de expedición se añadirán aquí con los cambios S3-03 a S3-06.
+   ```lua
+   game.ReplicatedStorage.Remotes.RequestNoiseAction:FireServer("DevPing")
+   ```
+
+Las pruebas de pérdida de rastro, efecto del ataque, avisos de cliente y reinicio de expedición se añadirán aquí con los cambios S3-04 a S3-06.
 
 ## Casos de S3-01
 
@@ -62,6 +67,19 @@ Las pruebas de visión con muro, pérdida de rastro, aviso y recuperación tras 
 | 6 | Se abren las puertas | La patrulla vuelve a cruzar |
 | 7 | Cliente | Ve el rig, pero no `EchoDebug`, ni atributos de estado, ni los módulos de servidor |
 | 8 | Criatura apagada | Sin recinto ni rig; el ciclo base llega a `ACTIVE` |
+
+## Casos de S3-03
+
+| # | Caso | Esperado |
+|---|---|---|
+| 1 | Jugador tras el muro de prueba, dentro del cono y del alcance | `Seeing` falso; sigue en `Patrol` |
+| 2 | Jugador a la espalda, a 9 studs y sin obstáculos | `Seeing` falso; sigue en `Patrol` |
+| 3 | Jugador delante y sin obstáculos | `Seeing` verdadero; `Investigate (sight)` y después `Stalk` |
+| 4 | Puertas cerradas entre El Eco y el jugador | `Seeing` falso |
+| 5 | Ráfaga de 10 `RequestNoiseAction("DevPing")` con El Eco a menos de 45 studs | Una sola aceptada; `Investigate (noise)` |
+| 6 | Solicitudes inválidas: tipo desconocido, número, tabla, cadena de 4096, sin argumentos, tipo válido con una posición añadida, solo una posición | Ninguna aceptada; sin errores en la Salida |
+| 7 | Solicitud válida a más de 45 studs | Aceptada, pero El Eco no reacciona |
+| 8 | Criatura apagada | El remote no hace nada; el ciclo base llega a `ACTIVE` |
 
 ## Última ejecución
 
@@ -96,4 +114,22 @@ Un intento del caso 4 no midió nada por un fallo del script de prueba, que term
 
 `codex review --base origin/main` sobre S3-01 y S3-02 juntos: sin hallazgos.
 
-Sin ejecutar todavía: todo lo que necesita sensores, ataque o avisos (S3-03 a S3-06), y el ciclo base completo hasta la extracción con esta rama. Sigue abierta la validación del ciclo básico en móvil, mando, red lenta y con jugadores reales; una prueba parcial en iPhone XR llegó al briefing con 180 ms por dirección, sin certificar el ciclo completo.
+### S3-03, sentidos
+
+Un cliente, Play simple, una sola sesión de Studio. Las solicitudes de ruido se enviaron desde el cliente; el resto se midió con scripts en el servidor. No lo observó una persona.
+
+| Caso | Resultado |
+|---|---|
+| `EchoSenses.spec` | Correcto: `PASS (25 checks)`; `EchoRules.spec` 52 y `MatchRules.spec` 46 siguen pasando |
+| 1 | Correcto: 9 de 9 muestras con el jugador dentro del cono geométrico y `Seeing` falso en todas; `Patrol` |
+| 2 | Correcto: 8 muestras, ninguna dentro del cono, `Seeing` falso; `Patrol` |
+| 3 | Correcto: visto a los 0,2 s; `Investigate (sight)`, `Stalk (clue confirmed by sight)`, `Chase (target exposed)` a los 0,4 s, `Attack (in range)` a los 1,4 s, `Cooldown (attack landed)` a los 2,6 s y `Search` a los 7,6 s. El golpe todavía no afecta al jugador |
+| 4 | Correcto: 20 muestras con las dos puertas cerradas, `Seeing` falso en todas |
+| 5 | Correcto: `NoiseRequests` pasó de 0 a 1; `Investigate (noise)` y, con las puertas cerradas, `Search (path blocked)` sin cruzar el divisor |
+| 6 | Correcto: tras las siete solicitudes inválidas `NoiseRequests` siguió en 1; sin errores ni avisos del proyecto en la Salida |
+| 7 | Correcto: a 107 studs la solicitud se aceptó (`NoiseRequests` = 2) y El Eco siguió en `Patrol` |
+| 8 | Correcto: sin recinto, rig ni `EchoDebug`; una solicitud válida y otra inválida no produjeron nada; `BRIEFING → INSERTION → ACTIVE` con 7 objetos del run |
+
+Al arrancar el recinto, El Eco vio al jugador recién aparecido y lo atacó antes de que empezara la prueba; al mover al jugador, el golpe falló (`attack missed`), como debe.
+
+Sin ejecutar todavía: efecto del ataque, pérdida de rastro medida, avisos de cliente y reinicio de expedición (S3-04 a S3-06), y el ciclo base completo hasta la extracción con esta rama. Sigue abierta la validación del ciclo básico en móvil, mando, red lenta y con jugadores reales; una prueba parcial en iPhone XR llegó al briefing con 180 ms por dirección, sin certificar el ciclo completo.

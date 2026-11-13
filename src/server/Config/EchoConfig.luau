@@ -30,6 +30,19 @@ return table.freeze({
 	-- After recovering, a clue older than this is not worth a new search.
 	ClueMaxAgeSeconds = 20,
 
+	-- Vision: a cone on the X/Z plane from the creature's eyes, then a line-of-sight raycast.
+	VisionRange = 60,
+	VisionHalfAngleDegrees = 60,
+	EyeHeight = 5.5,
+
+	-- Noise. `radius` is how far it carries; `client` lets RequestNoiseAction ask for it.
+	-- DevPing only exists to exercise the pipeline in the test enclosure: no player action makes noise yet.
+	NoiseTypes = table.freeze({
+		DevPing = table.freeze({ radius = 45, client = true }),
+	}),
+	NoiseRequestIntervalSeconds = 1,
+	NoiseQueueLimit = 16,
+
 	-- Movement of the temporary rig, in studs per second (players walk at 16).
 	PatrolSpeed = 8,
 	InvestigateSpeed = 10,

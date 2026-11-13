@@ -6,16 +6,21 @@
 --
 -- Two rooms joined by doorways A and B, 600 studs east of Vesper. Test hooks are attributes on the server-only
 -- folder ServerStorage.EchoDebug, so nothing here replicates to clients:
---   NoiseAt (Vector3, enclosure-local X/Z)  -> El Eco hears a noise there
+--   NoiseAt (Vector3, enclosure-local X/Z)  -> a DevPing noise there, through NoiseService
 --   BlockA, BlockB (boolean)               -> closes that doorway
--- The same folder mirrors State, Reason, PathComputes and Position for reading.
+-- The same folder mirrors State, Reason, PathComputes, Position, Seeing and NoiseRequests for reading.
+-- Inside the enclosure every living player can be seen and may send RequestNoiseAction.
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
 local Workspace = game:GetService("Workspace")
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = require(ReplicatedStorage.Shared)
 local MonsterService = require(script.Parent.Parent.Services.MonsterService)
+local NoiseService = require(script.Parent.Parent.Services.NoiseService)
 
 local ORIGIN = Vector3.new(600, 0, 0)
 local WALL_HEIGHT = 12
@@ -88,7 +93,7 @@ function EchoTestRoom.start()
 	debugFolder:GetAttributeChangedSignal("NoiseAt"):Connect(function()
 		local at = debugFolder:GetAttribute("NoiseAt")
 		if typeof(at) == "Vector3" then
-			MonsterService.hear(ORIGIN + Vector3.new(at.X, 0, at.Z))
+			NoiseService.emit("DevPing", ORIGIN + Vector3.new(at.X, 0, at.Z))
 		end
 	end)
 
@@ -96,7 +101,24 @@ function EchoTestRoom.start()
 	for _, node in PATROL do
 		table.insert(patrol, ORIGIN + node)
 	end
-	MonsterService.start({ spawn = patrol[1], patrol = patrol, parent = model })
+	local remotes = ReplicatedStorage:FindFirstChild(Shared.RemoteContracts.FolderName) :: Folder
+	NoiseService.init(remotes, function(_player: Player): boolean
+		return true
+	end)
+	MonsterService.start({
+		spawn = patrol[1],
+		patrol = patrol,
+		parent = model,
+		targets = function(): { MonsterService.Target }
+			local targets = {}
+			for _, player in Players:GetPlayers() do
+				if player.Character then
+					table.insert(targets, { id = player.UserId, character = player.Character })
+				end
+			end
+			return targets
+		end,
+	})
 
 	-- Mirror the creature's state for whoever is testing; ServerStorage does not replicate.
 	task.spawn(function()
@@ -107,6 +129,8 @@ function EchoTestRoom.start()
 				debugFolder:SetAttribute("Reason", debug.reason)
 				debugFolder:SetAttribute("PathComputes", debug.pathComputes)
 				debugFolder:SetAttribute("Position", debug.position - ORIGIN)
+				debugFolder:SetAttribute("Seeing", debug.seeing)
+				debugFolder:SetAttribute("NoiseRequests", NoiseService.getAcceptedRequests())
 			end
 			task.wait(0.1)
 		end
