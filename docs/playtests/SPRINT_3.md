@@ -162,6 +162,8 @@ Un cliente, Play simple, una sola sesión de Studio. El jugador se movió desde 
 
 Las tres suites siguen pasando (52, 25 y 46 comprobaciones). La Salida solo muestra las transiciones `[THE_LAST_SHIFT][ECHO]` y el aviso ajeno del recurso `203785492`.
 
+`codex review --base origin/main` sobre S3-01 a S3-04: sin hallazgos.
+
 **Fallo encontrado y corregido.** En la primera ejecución el jugador aparecía en una esquina por la que pasa la patrulla. Antes de que empezara la prueba, El Eco lo había visto y golpeado nueve veces seguidas, porque reaparecía en el mismo sitio a la vista. Las reglas actuaban como deben; lo injusto era el punto de aparición del recinto. Se añadió un rincón amurallado para empezar y se repitieron todas las pruebas, que son las de la tabla.
 
 Sin ejecutar todavía: avisos de cliente y reinicio de expedición (S3-05 y S3-06), una partida manejada por una persona dentro del recinto, y el ciclo base completo hasta la extracción con esta rama. Sigue abierta la validación del ciclo básico en móvil, mando, red lenta y con jugadores reales; una prueba parcial en iPhone XR llegó al briefing con 180 ms por dirección, sin certificar el ciclo completo.
