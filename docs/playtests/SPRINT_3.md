@@ -94,4 +94,6 @@ Un cliente, Play simple. Los casos se midieron con scripts en el servidor que mu
 
 Un intento del caso 4 no midió nada por un fallo del script de prueba, que terminaba si el estado inicial ya era `Search`; se repitió corregido.
 
+`codex review --base origin/main` sobre S3-01 y S3-02 juntos: sin hallazgos.
+
 Sin ejecutar todavía: todo lo que necesita sensores, ataque o avisos (S3-03 a S3-06), y el ciclo base completo hasta la extracción con esta rama. Sigue abierta la validación del ciclo básico en móvil, mando, red lenta y con jugadores reales; una prueba parcial en iPhone XR llegó al briefing con 180 ms por dirección, sin certificar el ciclo completo.
