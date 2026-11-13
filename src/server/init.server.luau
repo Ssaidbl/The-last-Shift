@@ -4,6 +4,8 @@
 -- Runs each step once, in a fixed order, and stops with a clear message if the place is misconfigured.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
 
 local LOG_PREFIX = "[THE_LAST_SHIFT][SERVER]"
 
@@ -91,5 +93,16 @@ MatchService.init(ReplicatedStorage:FindFirstChild(Shared.RemoteContracts.Folder
 print(
 	`{LOG_PREFIX} [3/3] GameStateService (state {GameStateService.getState()}), MapService and MatchService initialized`
 )
+
+-- Development only: El Eco exists nowhere by default. A local Studio copy that sets the Workspace attribute
+-- "EchoTestRoom" gets the isolated enclosure of Dev/EchoTestRoom; a published server never does.
+if RunService:IsStudio() and Workspace:GetAttribute("EchoTestRoom") == true then
+	local devFolder = script:FindFirstChild("Dev")
+	if not devFolder then
+		fail(`{script:GetFullName()}.Dev is missing; check the Rojo sync`)
+	end
+	requireModule(devFolder :: Instance, "EchoTestRoom").start()
+	print(`{LOG_PREFIX} Dev: El Eco test enclosure started`)
+end
 
 print(`{LOG_PREFIX} Bootstrap complete in {math.round((os.clock() - startedAt) * 1000)} ms`)

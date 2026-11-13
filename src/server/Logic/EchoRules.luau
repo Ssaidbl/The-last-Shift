@@ -27,6 +27,7 @@ export type Percept = {
 	heard: { position: Vector3 }?,
 	arrived: boolean, -- the creature reached `memory.goal`
 	blocked: boolean, -- no path leads to `memory.goal`
+	at: Vector3?, -- where the creature stands: the fallback search centre when the goal cannot be reached
 }
 
 -- Last known position: where a clue pointed and when, never a live position.
@@ -100,7 +101,7 @@ function EchoRules.step(memory: Memory, percept: Percept, now: number, config: C
 			memory.goal = clue.position
 			memory.arrivedAt = nil
 		elseif percept.blocked then
-			enter(memory, "Search", now, memory.goal)
+			enter(memory, "Search", now, percept.at or memory.goal)
 			return { reason = "path blocked" }
 		elseif percept.arrived then
 			memory.arrivedAt = memory.arrivedAt or now
@@ -144,7 +145,7 @@ function EchoRules.step(memory: Memory, percept: Percept, now: number, config: C
 			enter(memory, "Attack", now, nil)
 			return { reason = "in range" }
 		elseif percept.blocked then
-			enter(memory, "Search", now, memory.goal)
+			enter(memory, "Search", now, percept.at or memory.goal)
 			return { reason = "path blocked" }
 		elseif now - memory.since >= config.ChaseMaxSeconds then
 			enter(memory, "Search", now, if clue then clue.position else nil)

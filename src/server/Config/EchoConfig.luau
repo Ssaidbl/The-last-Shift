@@ -29,4 +29,21 @@ return table.freeze({
 
 	-- After recovering, a clue older than this is not worth a new search.
 	ClueMaxAgeSeconds = 20,
+
+	-- Movement of the temporary rig, in studs per second (players walk at 16).
+	PatrolSpeed = 8,
+	InvestigateSpeed = 10,
+	SearchSpeed = 10,
+	ChaseSpeed = 17,
+
+	-- Decisions run on a fixed tick, not every frame.
+	TickSeconds = 0.1,
+
+	-- Navigation: at most one path request per RepathSeconds, and none while the goal moved less than RepathDistance.
+	RepathSeconds = 0.5,
+	RepathDistance = 4,
+	ArriveDistance = 3,
+	SearchRadius = 20,
+	AgentRadius = 2,
+	AgentHeight = 7,
 })

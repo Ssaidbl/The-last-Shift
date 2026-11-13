@@ -167,6 +167,10 @@ Sprint 3 is GDD phase 2. Its first delivery is an isolated test enclosure; El Ec
   - *Attack → Cooldown* after a wind-up; the hit lands only if the same target is still in range and in sight.
   - *Cooldown → Search* if the last clue is recent, otherwise *→ Patrol*.
 - **Expedition memory:** the last clue (position and time) and a capped count of heard noises that only lengthens searches. `EchoRules.new` starts it empty. Memory of hiding-spot categories waits for a hiding specification.
+- **Runtime:** `Server.Services.MonsterService` (the name ARCHITECTURE section 5 gives it) steps the rules on a fixed tick, moves the creature and logs every transition with its reason under `[THE_LAST_SHIFT][ECHO]`. Nothing starts it by default.
+- **Temporary rig:** one anchored block with no collision, moved by the server along the route by at most `speed × dt` per frame, so it cannot jump or teleport. It has no model, animation or sound, and players can walk through it.
+- **Navigation:** `PathfindingService`, with at most one request per `RepathSeconds` and none while the destination moved less than `RepathDistance`. A route that closes ahead (`Path.Blocked`) is dropped and requested again under the same limit. With no route, the rules fall back to `Search` centred on where the creature stands; a patrol node that cannot be reached is skipped.
+- **Test enclosure:** `Server.Dev.EchoTestRoom` builds two rooms joined by two doorways, 600 studs east of Vesper. The bootstrap starts it only when `RunService:IsStudio()` is true and the place sets the Workspace attribute `EchoTestRoom`; a published server never builds it, and the repository's own project file does not set the attribute. Its test hooks and the state mirror are attributes on `ServerStorage.EchoDebug`, which does not replicate.
 
 ### Temporary values, not approved balance
 
@@ -176,7 +180,7 @@ Every number in `EchoConfig` is a placeholder for the test enclosure. None of th
 
 - What an attack does to a player (incapacitate at once, or damage), and whether rescue exists.
 - El Eco's size and speeds, view range and angle, and hearing radius per noise.
-- Which player actions make noise. The GDD lists running, doors, tools and dropped items; none of them exists yet, and there is no sprint.
+- Which player actions make noise. The GDD lists running, doors, tools and dropped items; none of them exists yet, and there is no sprint. Until S3-03, the only noise is the enclosure's test hook.
 - Whether El Eco sees through glass.
 - How cues look and sound on the client; the `MonsterCue` contract only allows presentation-safe parameters.
 

@@ -146,11 +146,13 @@ check("chase cannot lock on forever", memory.state == "Search" and result.reason
 
 -- Blocked paths never leave the creature stuck in Investigate or Chase.
 memory, now = reach("Investigate")
-result = EchoRules.step(memory, { arrived = false, blocked = true }, now + 1, Config)
+result = EchoRules.step(memory, { arrived = false, blocked = true, at = THERE }, now + 1, Config)
 check("a blocked investigation falls back to Search", memory.state == "Search" and result.reason == "path blocked")
+check("that search centres on where the creature stands, not on the unreachable spot", memory.goal == THERE)
 memory, now = reach("Chase")
-result = EchoRules.step(memory, { arrived = false, blocked = true }, now + 1, Config)
+result = EchoRules.step(memory, { arrived = false, blocked = true, at = THERE }, now + 1, Config)
 check("a blocked chase falls back to Search", memory.state == "Search" and result.reason == "path blocked")
+check("a blocked chase also searches around where the creature stands", memory.goal == THERE)
 
 -- Invariant 4: attacks have a wind-up the target can answer, then a recovery.
 memory, now = reach("Attack")
