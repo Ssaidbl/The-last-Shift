@@ -27,7 +27,7 @@ Guía para repetir las pruebas del mapa y registro de la última ejecución. Alc
 | 11 | 2 y 5 clientes | Mismo estado para todos; caben por los pasillos de 8 studs |
 | 12 | Móvil | Rendimiento aceptable con 234 piezas y 3 vidrios |
 
-## Última ejecución
+## Ejecución inicial
 
 12 de noviembre de 2026, rama `feature/vesper-map-a`, Roblox Studio con un cliente (Play simple), sobre una copia local construida con Rojo 7.7.1. Los casos 1 a 6 se ejecutaron con scripts desde el MCP de Studio; no los recorrió una persona.
 
@@ -40,8 +40,26 @@ Guía para repetir las pruebas del mapa y registro de la última ejecución. Alc
 | 4 | Correcto: `NoPath` con la compuerta cerrada; ruta de 14 studs al desactivar su colisión |
 | 5 | Correcto: el candidato con menos accesos tiene 5 posiciones con línea de visión libre |
 | 6 | Correcto: el servidor registró `BRIEFING`, `INSERTION` y `ACTIVE`; el jugador apareció en (−8, 3, −2) mirando a −Z; los diez objetos del run (sensores, fusibles, paneles, muestra, terminal y esclusa) aparecieron en sus candidatos sin solaparse con muros ni cobertura |
-| 7 a 12 | **Sin ejecutar.** Necesitan a una persona: las interacciones usan pulsación sostenida, que no se puede simular desde un script |
+| 7 a 12 | Sin ejecutar en esta sesión inicial. La cobertura posterior se detalla abajo. |
 
 **Revisión independiente.** `codex review --base origin/main` devolvió un hallazgo: que la losa invisible no cubría la sala de briefing. Se comprobó en Studio y no se reproduce: la losa mide 321×452 studs, llega de Z = −326.5 a 125.5, y un rayo hacia arriba desde el punto de aparición del lobby y desde sus dos esquinas la encuentra a Y = 12. No se cambió código.
 
 Bootstrap del servidor y del cliente sin errores. En la Salida apareció tres veces `ContentId: rbxassetid://203785492 failed`, sin el prefijo `[THE_LAST_SHIFT]`; no se investigó si ya ocurría antes de este cambio.
+
+## Pruebas del 13 de noviembre de 2026
+
+Se usó `work/vesper_map_a_test.rbxlx` con controles automatizados en Studio. El servidor confirmó los resultados de cada expedición.
+
+| Clientes | Objetivos completados | Extracción |
+| --- | --- | --- |
+| 1 | Muestra, cinta y ambas palancas, activadas con 4,48 s de diferencia. | 1 de 1. La compuerta abrió y el servidor registró `success (extracted)`. |
+| 2 | Tres sensores, cinta y muestra. Los dos clientes vieron el mismo progreso. | 2 de 2. Ambos recibieron el mismo resultado de éxito. |
+| 5 | Dos paneles eléctricos, cinta y muestra. Los cinco clientes recibieron el mismo progreso. | 5 de 5. Todos recibieron el resultado `success (extracted)`. |
+
+La suite `MatchRules.spec` pasó las 46 comprobaciones. En las sesiones de 2 y 5 clientes, dos solicitudes de inicio casi simultáneas produjeron una sola expedición. Con 2 clientes se confirmó además que las respuestas de interacción solo llegaron al jugador que interactuó.
+
+En la partida con 2 clientes se repitió la interacción con un sensor. Con 5 clientes se repitió la pulsación sostenida del segundo panel tras orientar la cámara y se usó la solicitud de interacción del cliente para el segundo fusible. Los cinco tipos de objetivo quedaron cubiertos entre las tres sesiones. Las regresiones de vencimiento sin extracciones, desconexión durante la inserción y pulsaciones intercaladas se registran en [Sprint 2](SPRINT_2.md).
+
+En Play se confirmó que los tres vidrios son transparentes y tienen colisión. Tres rayos verticales desde la sala de briefing encontraron la losa invisible, que también tiene colisión. Quedan pendientes la comprobación visual de la cámara bajo la losa y una prueba específica de interacción a través del vidrio. Studio volvió a mostrar el aviso del recurso `203785492`.
+
+Quedan pendientes las pruebas de móvil, mando, red lenta y una sesión con jugadores reales.
