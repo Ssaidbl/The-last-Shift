@@ -115,8 +115,40 @@ These are implementation details, not design or gameplay decisions. Revisit them
   - Malformed payloads are dropped without a log line. Well-formed, unknown, stale or cooling-down requests are rate-limited; no client-provided text is echoed.
 - **Interaction response:** `InteractionFeedback` is sent with `FireClient` only to the player who made `RequestInteract`. It returns accepted/rejected, a server-authored message and current objective progress. Malformed payloads and rate-limited requests are silently dropped.
 - **Snapshots:** `MissionStateChanged` carries a small, server-built `MissionSnapshot`: phase, phase end time, player count, contract ID, party statuses and carried item, objective progress, outcome and duration. It is broadcast on every change. A rejected start request gets a snapshot with a `notice` sent only to that player. The client also uses `RequestMissionSnapshot` to retrieve the current snapshot after subscribing; `runId` stays on the server.
-- **Map:** the graybox is built in code by `MapService` from `Map/VesperLayout.luau`, because `.rbxmx` files are git-ignored and the map must be versioned and regenerable. It includes one lobby spawn and the exit zone. Replace it when real map assets exist.
+- **Map:** the graybox is built in code by `MapService` from `Map/VesperLayout.luau`, because `.rbxmx` files are git-ignored and the map must be versioned and regenerable. It includes one lobby spawn and the exit zone. Replace it when real map assets exist. The Sprint 2 layout itself is superseded by Map A below; the build approach is unchanged.
 - **Not in Sprint 2:** El Eco, `RequestUseItem`, `RequestNoiseAction`, `RequestContractClaim` and `MonsterCue` (wired later), inventory, rewards, analytics events, persistence, first-person camera and final presentation. `Players.MaxPlayers` in the place settings is not in the repository; the server only refuses a start with more than five players.
+
+## Map A "Doble anillo" (approved by the user, 12 November 2026)
+
+The Sprint 2 graybox was a straight spine with two branches: measured on its own data, a player who knows the map finishes the objectives in about 60 seconds, 58% of the route retraces earlier steps, and everything passes through the control lobby. Layout A replaces it. It was chosen from three measured alternatives; the user approved it and its implementation scope.
+
+### Approved
+
+- **Layout:** two rings that leave the service access through different doors, share the control lobby without making it a mandatory passage, and close in the north at the observation lab and the containment chamber. 17 rooms, 22 corridors, 34 cover blocks and three glass panes on a single level.
+- **Scope:** geometry and candidate points only. The five objectives, their fixed anchors, the phases, the remotes, the HUD and every `GameConfig` value stay as they are.
+- **Service access:** three doors of different widths (control lobby, archive, maintenance). This is the "first decision" of GDD section 3, expressed with geometry alone.
+- **Glass:** a solid transparent part. It blocks movement and, through the existing line-of-sight raycast, interaction. Whether El Eco sees through glass is decided together with El Eco.
+- **Ceiling:** one invisible collision slab at wall height over the whole footprint. There is no roof and the default jump is 7.2 studs; without the slab, stacked players could climb the walls and leave the map. It is the only addition that is not visible geometry.
+- **Floor and wall colours:** unchanged. Zones differ by shape only until the presentation phase.
+
+### Not included
+
+- **Variable blockers, evidence spots and hiding spots.** GDD section 5 names them, but no mechanic is specified. Their candidate positions stay in the design files outside the repository; adding them needs an approved specification.
+- **El Eco, patrol nodes, light events, doors with leaves, art, lighting and audio.**
+
+### Implementation choices (not design decisions)
+
+- **Data:** `Map/VesperLayout.luau` was generated once from the approved design layout and is the source of truth from now on, as before. The generator is not part of the repository.
+- **Schema:** a room lists doors as `{ side, offset, width, glass }`, several per side if needed, and names its GDD zone; a corridor carries its own width; `Cover`, `ExitGate` and `CeilingY` are new. `DoorWidth`, `CorridorWidth`, `ServiceAccessWidth` and `ExitGateZ` are gone.
+- **Shared edges:** three pairs of rooms touch. The room listed later in `Rooms` skips the shared stretch, so walls and glass are built once.
+- **Tests:** `MatchRules.spec` also checks the layout data: corridor ends meet doors, every point stands on floor outside cover, fixed anchors sit in their zones, one label per zone.
+
+### Known limits, to validate by playtest
+
+- The shortest full route for a solo player who knows the map is about 149 seconds, against a design target of 150 or more. Real duration depends on searching and on El Eco.
+- Two stretches have no fork: archive to the north-west junction, and the north door of the control lobby.
+- Passages are at least 7 studs clear. El Eco's size is undefined; a wider agent would need maintenance, the gallery and the archive shelves revisited.
+- Sight lines and cover assume the first-person camera, which is not implemented yet.
 
 ## Change-control rule
 

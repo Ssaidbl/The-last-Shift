@@ -4,7 +4,7 @@ Guía para repetir las pruebas y registro de la última ejecución. Nunca uses e
 
 ## Cómo repetirlas
 
-1. **Lógica:** en modo edición, pega `tests/MatchRules.spec.luau` en la barra de comandos. Resultado esperado: `MatchRules.spec PASS (36 checks)`.
+1. **Lógica:** en modo edición, pega `tests/MatchRules.spec.luau` en la barra de comandos. Resultado esperado: `MatchRules.spec PASS (46 checks)` (eran 36 antes del mapa A, que añadió diez comprobaciones de datos).
 2. **Tiempos cortos (opcional):** para no esperar 10 min por run, edita en la copia `ReplicatedStorage.Shared.Config.GameConfig` (por ejemplo briefing 8 s, ACTIVE 120 s, extracción 20 s, informe 8 s) y no la guardes.
 3. **Prueba → Servidor y clientes** con 1, 2 y 5 clientes. **Prueba → Añadir clientes** durante una partida sirve para probar la entrada tardía. Para probar una desconexión, expulsa a un jugador desde el servidor con `Player:Kick()`.
 4. Revisa la Salida del servidor: solo deben aparecer líneas `[THE_LAST_SHIFT]` y avisos ajenos al proyecto.

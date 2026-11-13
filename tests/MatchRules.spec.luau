@@ -122,6 +122,170 @@ check("three sensors with labels", #points.Sensor == 3 and #points.SensorLabels 
 check("two levers", #points.Lever == 2)
 check("insertion spots for a full party", #Layout.InsertionPoints >= Shared.GameConfig.MaxPlayers)
 
+-- Map A geometry and fixed anchors (docs/design/DECISIONS.md, "Map A"). Coordinates are X/Z studs.
+local function inRect(x: number, z: number, center: Vector2, size: Vector2): boolean
+	return math.abs(x - center.X) <= size.X / 2 and math.abs(z - center.Y) <= size.Y / 2
+end
+local function roomAt(x: number, z: number): any
+	for _, room in Layout.Rooms do
+		if inRect(x, z, room.center, room.size) then
+			return room
+		end
+	end
+	return nil
+end
+local function zoneAt(point: Vector3): string?
+	local room = roomAt(point.X, point.Z)
+	return if room then room.zone else nil
+end
+local function onFloor(point: Vector3): boolean
+	for _, cover in Layout.Cover do
+		if inRect(point.X, point.Z, cover.center, cover.size) then
+			return false
+		end
+	end
+	if roomAt(point.X, point.Z) then
+		return true
+	end
+	for _, corridor in Layout.Corridors do
+		local span = corridor.to - corridor.from
+		local size = Vector2.new(
+			math.abs(span.X) + (if span.X == 0 then corridor.width else 0),
+			math.abs(span.Y) + (if span.Y == 0 then corridor.width else 0)
+		)
+		if inRect(point.X, point.Z, (corridor.from + corridor.to) / 2, size) then
+			return true
+		end
+	end
+	return false
+end
+local function doorCenter(room: any, door: any): Vector2
+	local half = room.size / 2
+	if door.side == "N" or door.side == "S" then
+		local z = room.center.Y + (if door.side == "N" then -half.Y else half.Y)
+		return Vector2.new(room.center.X + door.offset, z)
+	end
+	local x = room.center.X + (if door.side == "E" then half.X else -half.X)
+	return Vector2.new(x, room.center.Y + door.offset)
+end
+-- A corridor end must sit on a walkable door no wider than the corridor, or it would leave a gap to the void.
+local function meetsDoor(point: Vector2, width: number): boolean
+	for _, room in Layout.Rooms do
+		for _, door in room.doors do
+			if not door.glass and door.width <= width and (doorCenter(room, door) - point).Magnitude < 0.01 then
+				return true
+			end
+		end
+	end
+	return false
+end
+local corridorsMeetDoors = true
+for _, corridor in Layout.Corridors do
+	if not (meetsDoor(corridor.from, corridor.width) and meetsDoor(corridor.to, corridor.width)) then
+		corridorsMeetDoors = false
+	end
+end
+check("every corridor end is centred on a door", corridorsMeetDoors)
+
+-- Every door, glass or not, opens onto a corridor end or onto the same door of a room that shares the edge.
+local doorsLeadSomewhere = true
+for _, room in Layout.Rooms do
+	for _, door in room.doors do
+		local center = doorCenter(room, door)
+		local connected = false
+		for _, corridor in Layout.Corridors do
+			if (corridor.from - center).Magnitude < 0.01 or (corridor.to - center).Magnitude < 0.01 then
+				connected = true
+			end
+		end
+		for _, other in Layout.Rooms do
+			for _, otherDoor in other.doors do
+				local same = otherDoor.width == door.width and (otherDoor.glass == true) == (door.glass == true)
+				if other ~= room and same and (doorCenter(other, otherDoor) - center).Magnitude < 0.01 then
+					connected = true
+				end
+			end
+		end
+		if not connected then
+			doorsLeadSomewhere = false
+		end
+	end
+end
+check("every door leads to a corridor or a neighbouring room", doorsLeadSomewhere)
+
+local pointsOnFloor = true
+for group, list in points do
+	if group ~= "SensorLabels" then
+		for _, point in list do
+			if not onFloor(point) then
+				pointsOnFloor = false
+			end
+		end
+	end
+end
+check("every objective point stands on floor outside cover", pointsOnFloor)
+check(
+	"terminal and sample lock are in the control lobby",
+	zoneAt(points.SensorTerminal[1]) == "Vestíbulo de control"
+		and zoneAt(points.SampleLock[1]) == "Vestíbulo de control"
+)
+check(
+	"levers are in the containment chamber",
+	zoneAt(points.Lever[1]) == "Cámara de contención" and zoneAt(points.Lever[2]) == "Cámara de contención"
+)
+local sensorsInZones = true
+for index, label in points.SensorLabels do
+	local zone = zoneAt(points.Sensor[index])
+	if zone == nil or string.find(zone, label, 1, true) ~= 1 then
+		sensorsInZones = false
+	end
+end
+check("each sensor is in the zone its label names", sensorsInZones)
+
+local entryInAccess = zoneAt(Layout.ExitZone.center) == "Acceso de servicio"
+for _, point in Layout.InsertionPoints do
+	if zoneAt(point) ~= "Acceso de servicio" or not onFloor(point) then
+		entryInAccess = false
+	end
+end
+check("insertion points and exit zone are in the service access", entryInAccess)
+check("lobby spawn is in the briefing room", zoneAt(Layout.LobbySpawn) == "Sala de briefing")
+
+-- The closed gate must wall the exit zone off from the insertion side across the whole service access.
+local access = roomAt(Layout.ExitZone.center.X, Layout.ExitZone.center.Z)
+local gate = Layout.ExitGate
+check(
+	"exit gate spans the service access between insertion and exit",
+	access ~= nil
+		and gate.size.X >= access.size.X
+		and gate.center.Z > Layout.InsertionPoints[1].Z
+		and gate.center.Z < Layout.ExitZone.center.Z - Layout.ExitZone.size.Z / 2
+)
+
+local labelCount: { [string]: number } = {}
+for _, room in Layout.Rooms do
+	if room.label then
+		labelCount[room.label] = (labelCount[room.label] or 0) + 1
+	end
+end
+local oneLabelPerZone = true
+for _, zone in
+	{
+		"Sala de briefing",
+		"Acceso de servicio",
+		"Vestíbulo de control",
+		"Archivo",
+		"Mantenimiento",
+		"Laboratorio de observación",
+		"Cámara de contención",
+	}
+do
+	if labelCount[zone] ~= 1 then
+		oneLabelPerZone = false
+	end
+end
+check("each zone has exactly one labelled room", oneLabelPerZone)
+
 local result = if #failures == 0
 	then `PASS ({checks} checks)`
 	else `FAIL ({#failures}/{checks}): {table.concat(failures, "; ")}`
