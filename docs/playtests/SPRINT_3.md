@@ -292,12 +292,100 @@ El empate exacto (ruta bloqueada o alcance en el mismo tick que el límite) no s
 
 **Limitaciones.** El fallo 3 depende de cuánto tarde `ComputeAsync`; en el recinto no se puede forzar, así que el éxito y el fallo tardíos se cubren con `MonsterService.spec` y en vivo solo se observó que ocurren y se descartan. Si dos jugadores a la vista se alternan como el más cercano, el tiempo de observación se reinicia en cada cambio; la exposición por cercanía no cambia. El estado de CI no se puede leer desde este equipo (repositorio privado, sin GitHub CLI): el CI #45 lo confirmaron el usuario y Codex, y el del commit de la cuarta corrección queda por confirmar.
 
+## Cierre de S3-05 y S3-06
+
+13 de noviembre de 2026, sobre el commit `d56674a` (CI #46 en verde, confirmado por Codex), copia local `work/s3_el_eco_test.rbxlx` sin guardar ni publicar. Tres sesiones de Studio, una cada vez, lanzadas desde el MCP: dos de **servidor y dos clientes** y una de Play simple. No se encontró ningún defecto del juego y no se cambió código.
+
+**Qué es automatización y qué no.** Nadie jugó a mano. Los personajes se colocaron por script (teletransporte) salvo en el recorrido con teclado. «Tecla por MCP» significa que la herramienta del MCP inyectó pulsaciones de teclado en el cliente y el juego las recibió como entrada real (`UserInputService` las registró y el prompt o el personaje respondieron); no es una persona al teclado. Sigue pendiente un playtest humano.
+
+### S3-05, avisos con dos clientes (recinto)
+
+Player1 se colocó quieto 13 studs delante de El Eco en el tramo oeste; Player2 permaneció en el rincón amurallado de la sala este. Cada cliente registró los `MonsterCue` recibidos, los cambios de la etiqueta `PlayerGui.EchoCues.Cue` y la caída de su personaje, con la hora del servidor.
+
+| Momento (s desde que se colocó a Player1) | Servidor | Player1, a 13 studs | Player2, a 98 studs o más |
+|---|---|---|---|
+| 0,09 | `Investigate (sight)` | Aviso `investigate`; etiqueta «Algo investiga cerca» | Nada |
+| 0,19 | `Stalk (clue confirmed by sight)` | Aviso `stalk`; «Algo te observa» | Nada |
+| 0,27 | `Chase (target exposed)` | Aviso `chase`; «Te persigue» | Nada |
+| 1,14 | `Attack (in range)` | Aviso `attack_windup` con `seconds = 1.2`; «¡Va a atacar!» | Nada |
+| 2,35 | `AttacksLanded = 1` | — | Nada |
+| 2,37 | `Cooldown (attack landed)` | Aviso `recover`; «Se recupera» | Nada |
+| 2,38 | — | El personaje cae (vida 0 en su cliente) | Nada |
+| 7,5 y 21,5 | `Search`, `Patrol` | Nada: ya había reaparecido en el rincón, a 103 studs | Nada |
+
+| Comprobación | Resultado |
+|---|---|
+| El cercano ve el aviso | Correcto: cinco avisos en orden y la etiqueta visible con cada texto |
+| El lejano no lo recibe | Correcto: Player2 recibió 0 avisos y su etiqueta no cambió; El Eco nunca estuvo a menos de 98,0 studs de él (110,1 al empezar) |
+| Aviso de ataque antes del golpe | Correcto: `attack_windup` llegó a Player1 1,24 s antes de la caída de su personaje, y 1,21 s antes de que el servidor contara el golpe |
+| Payload | Correcto: un solo argumento; claves `cueId` y `position` (`Vector3`); `seconds` solo en `attack_windup` |
+| El mismo cliente sí recibe avisos cuando está cerca | Correcto: más tarde, cuando El Eco fue hasta el rincón por los ruidos de la prueba de S3-06, Player2 recibió `investigate`, `stalk`, `chase`, `attack_windup`, `recover` y `search` con la misma forma |
+
+Una primera pasada de este escenario se descartó: el guion aparcó a Player2 en una esquina que la patrulla sí ve y El Eco fue a por él antes de empezar. Era un fallo del guion; se cerró esa sesión, se abrió otra y se repitió con Player2 en el rincón amurallado.
+
+### S3-06, reinicio por expedición (recinto, misma sesión)
+
+Con `BriefingSeconds` 5, `ActiveSeconds` 12 y `ResultsSeconds` 5 solo en la copia local, restaurados al terminar.
+
+| Paso | Resultado |
+|---|---|
+| Memoria acumulada antes de la primera expedición | `NoiseMemory` 3, con pista, El Eco en (47,0, 36,4) en mitad de un aviso de ataque |
+| Player1 inicia la expedición `738d7d3e…` | 0,3 s después de `BRIEFING`: `Patrol`, sin motivo, `NoiseMemory` 0, sin pista, en (−45,0, −25,0), 1 rig, `Restarts` 1. El aviso de ataque en curso no llegó a golpear |
+| Un ruido nuevo durante esa expedición | `Investigate (noise)` con `NoiseMemory` 1 |
+| Fin de la primera expedición | `ACTIVE → FAILED (time) → RESULTS → WAITING` en los dos clientes; `Restarts` seguía en 1 |
+| Player2 inicia la expedición `3f035894…` | Antes: `NoiseMemory` 1, en (45,0, −20,9). 0,3 s después de `BRIEFING`: `Patrol`, `NoiseMemory` 0, sin pista, en (−45,0, −25,0), 1 rig, `Restarts` 2 |
+| Fin de la segunda expedición | `failure (time)` y `WAITING`; `Restarts` seguía en 2 y `NoiseMemory` en 0 |
+| Salida del servidor | Un `[ECHO] stopped` y un `[ECHO] started in Patrol with 4 nodes` justo después de cada `entered BRIEFING`; ningún error |
+
+Con esto se repite además, con dos clientes, el fracaso por tiempo que S3-06 había registrado con uno.
+
+### S3-06, extracción con El Eco apagado (mapa A, dos clientes)
+
+Sin el atributo `EchoTestRoom` y con los tiempos por defecto de `GameConfig`. Objetivos de la expedición `099f9bcd…`: `RecoverTape`, `RestorePower` y `CalibrateSensors`.
+
+| Momento (s desde `BRIEFING`) | Qué pasó | Cómo |
+|---|---|---|
+| 0 | Player1 pide la expedición; `BRIEFING` en los dos clientes | `RequestStartExpedition` desde un script del cliente |
+| 30,0 | `INSERTION` y `ACTIVE` con los tres objetivos | — |
+| 33,6 a 38,7 | Tres sensores en el orden del terminal: `3/3 sensores` | `RequestInteract` enviado por script; el orden se leyó del terminal |
+| 154,4 | Cinta: `Grabación recuperada` | Tecla E por MCP mantenida 3 s sobre el prompt real |
+| 176,9 a 225,1 | Dos fusibles y dos paneles: `2/2 paneles` | Tecla E por MCP: pulsación para recoger, mantenida 1,5 s para instalar |
+| 225,1 | `EXTRACTION` en los dos clientes | — |
+| 227,5 y 229,3 | Player2 y Player1 extraídos | Teletransporte a la zona de salida 2 s después de abrirse |
+| 229,3 | `RESULTS`: `success (extracted)` en los dos clientes | — |
+| 259,4 | `WAITING` en los dos clientes; el servidor registró `cleaned up; session is WAITING` | — |
+| 265,2 | Player2 pide otra expedición: `BRIEFING` con otro `runId` (`fd567f02…`) | `RequestStartExpedition` desde un script del cliente |
+| 295,2 | `ACTIVE` con `SecureSample`, `CalibrateSensors` y `ReleaseExtraction` | — |
+
+| Comprobación | Resultado |
+|---|---|
+| Sin criatura ni recinto | Correcto: 0 rigs `ElEco`, sin `Workspace.EchoTestRoom` ni `ServerStorage.EchoDebug` |
+| Sin avisos | Correcto: 0 `MonsterCue` en los dos clientes durante toda la sesión; etiqueta de avisos oculta |
+| Sin errores del juego | Correcto: la Salida del servidor solo muestra el arranque, las fases de las dos expediciones y el aviso ajeno del recurso `203785492` |
+| Puede iniciar otra expedición | Correcto: la segunda llegó a `ACTIVE` |
+
+**Bloqueo diagnosticado.** La pulsación sostenida de la cinta se rechazó tres veces («Mantén pulsado hasta completar la interacción») al intentarla con `ProximityPrompt:InputHoldBegin`. Causa: tras el teletransporte la cámara por defecto quedaba por encima del techo, el prompt no se mostraba en ese cliente y sin prompt visible el servidor no recibe el inicio de la pulsación. Con la cámara dentro de la sala, mirando al objeto, el prompt se mostró y la tecla E completó la interacción al primer intento. Es una limitación del arnés de pruebas; el servidor hizo lo correcto al rechazar. Los minutos entre los sensores y la cinta son ese diagnóstico.
+
+El fracaso por tiempo del ciclo base queda como estaba registrado en S3-06 y se repitió arriba con dos clientes en el recinto. Los archivos del ciclo base siguen sin diferencias respecto a `origin/main`.
+
+### Recorrido con teclado (recinto, Play simple, un cliente)
+
+Todo el movimiento con teclas por MCP; ningún teletransporte después de aparecer.
+
+| Paso | Resultado |
+|---|---|
+| S, A y W desde el rincón amurallado | El personaje salió por el hueco del muro sur y entró en la sala: de (52,0, 35,0) a (29,6, 13,7). El servidor leyó las mismas posiciones |
+| Quieto en la sala | 16 s después El Eco lo vio desde la otra sala a través de la puerta: avisos `investigate`, `stalk`, `chase` (4,1 s después de `investigate`), `attack_windup` y `recover`; cayó 1,31 s después del aviso de ataque |
+| Tras reaparecer: S, A y W con El Eco persiguiendo | Corrió 48 studs sin que empezara ningún ataque mientras se movía. El aviso de ataque llegó 0,55 s después de pararse y cayó 1,28 s después del aviso |
+
+No se llegó a probar una esquiva con teclado: la secuencia de teclas se envía entera y no reacciona al aviso.
+
 ## Estado de la primera entrega
 
 Los seis cambios están hechos y cada uno cumplió su criterio de salida en el recinto. Queda fuera de esta entrega, y pendiente:
 
-- Una partida manejada por una persona dentro del recinto: todo se midió con scripts que mueven al personaje desde el servidor.
-- El Eco con más de dos jugadores, y con jugadores que se muevan por su cuenta. Con dos clientes se comprobaron el cambio de objetivo observado y el alcance de los avisos.
+- Un playtest humano, en el recinto y en el ciclo base: todo se midió con scripts y con teclas inyectadas por el MCP.
+- El Eco con más de dos jugadores, y con jugadores que se muevan por su cuenta. Con dos clientes se comprobaron el cambio de objetivo observado, el alcance de los avisos, el aviso de ataque y el reinicio por expedición.
 - La integración en Complejo Vesper, que espera a la revisión de esta entrega y a las decisiones abiertas de [`DECISIONS.md`](../design/DECISIONS.md).
 - Modelo, animación y sonido de la criatura; hoy es un bloque sin colisión.
 - La validación del ciclo básico en móvil, mando, red lenta y con jugadores reales. Una prueba parcial en iPhone XR llegó al briefing con 180 ms por dirección, sin certificar el ciclo completo.
