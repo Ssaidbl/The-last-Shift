@@ -224,14 +224,16 @@ check("a broken sighting restarts the exposure time for the same player", memory
 -- Invariant 5: a chase that ran out of time does not start again on the sighting it already had.
 -- It resumes only on new evidence: the target is lost and seen again, another player comes into view,
 -- or the search runs out and the creature detects from scratch.
-local function exhaustedChase(): (any, number)
+-- `atLimit` is what the creature perceives on the tick that reaches the limit; the outcome of that tick is the
+-- third result.
+local function exhaustedChase(atLimit: any?): (any, number, any)
 	local chased = reach("Chase")
 	local start = chased.since
 	for second = 1, Config.ChaseMaxSeconds - 1 do
 		EchoRules.step(chased, sees(MID, 1), start + second, Config)
 	end
-	EchoRules.step(chased, sees(MID, 1), start + Config.ChaseMaxSeconds + EDGE, Config)
-	return chased, start + Config.ChaseMaxSeconds + EDGE
+	local limit = start + Config.ChaseMaxSeconds + EDGE
+	return chased, limit, EchoRules.step(chased, atLimit or sees(MID, 1), limit, Config)
 end
 memory, now = exhaustedChase()
 check("the chase limit ends in Search", memory.state == "Search")
@@ -296,6 +298,65 @@ EchoRules.step(memory, QUIET, now + Config.LoseSightSeconds + EDGE, Config)
 check("a lost trail still ends in Search", memory.state == "Search")
 EchoRules.step(memory, sees(MID, 1), now + Config.LoseSightSeconds + 1, Config)
 check("and a sighting after a lost trail restarts the chase at once", memory.state == "Chase")
+
+-- The limit wins any tie on the tick that reaches it: a path that is blocked, or a target that is in range, on
+-- that very tick does not hide that the chase ran out of time. One tick earlier both behave as they always did.
+local function blockedSeeing(distance: number): any
+	local percept = sees(distance, 1)
+	percept.blocked = true
+	percept.at = THERE
+	return percept
+end
+local function staysInSearch(from: number, distance: number): boolean
+	for tick = 1, 30 do
+		local outcome = EchoRules.step(memory, sees(distance, 1), from + tick * 0.1, Config)
+		if memory.state ~= "Search" or outcome.attack then
+			return false
+		end
+	end
+	return true
+end
+memory, now, result = exhaustedChase(blockedSeeing(MID))
+check(
+	"a path blocked on the tick of the limit still ends as a timed-out chase",
+	memory.state == "Search" and result.reason == "chase timed out"
+)
+check("with no route, that search is centred where the creature stands", memory.goal == THERE)
+check("and the sighting it already had does not restart the chase", staysInSearch(now, MID))
+EchoRules.step(memory, QUIET, now + 3.1, Config)
+result = EchoRules.step(memory, sees(MID, 1), now + 3.2, Config)
+check("until the target is lost and seen again", memory.state == "Chase" and result.reason == "found by sight")
+
+memory = reach("Chase")
+local limitChaseStart = memory.since
+for second = 1, Config.ChaseMaxSeconds - 2 do
+	EchoRules.step(memory, sees(MID, 1), limitChaseStart + second, Config)
+end
+result = EchoRules.step(memory, blockedSeeing(MID), limitChaseStart + Config.ChaseMaxSeconds - 1, Config)
+check(
+	"a path blocked one second before the limit is an ordinary blocked chase",
+	memory.state == "Search" and result.reason == "path blocked" and memory.goal == THERE
+)
+result = EchoRules.step(memory, sees(MID, 1), limitChaseStart + Config.ChaseMaxSeconds - 0.9, Config)
+check(
+	"and the target still in view is chased again at once",
+	memory.state == "Chase" and result.reason == "found by sight"
+)
+
+memory, now, result = exhaustedChase(sees(Config.AttackRange, 1))
+check(
+	"a target in range on the tick of the limit is not attacked: the chase is over",
+	memory.state == "Search" and result.reason == "chase timed out" and result.attack == nil
+)
+check("and staying in range does not start an attack or a chase", staysInSearch(now, Config.AttackRange))
+
+memory = reach("Chase")
+limitChaseStart = memory.since
+for second = 1, Config.ChaseMaxSeconds - 1 do
+	EchoRules.step(memory, sees(MID, 1), limitChaseStart + second, Config)
+end
+result = EchoRules.step(memory, sees(Config.AttackRange, 1), limitChaseStart + Config.ChaseMaxSeconds - 0.1, Config)
+check("a target in range just before the limit is attacked", memory.state == "Attack" and result.reason == "in range")
 
 -- Invariant 3: expedition memory is bounded, only lengthens searches, and resets with the expedition.
 memory = EchoRules.new(0)

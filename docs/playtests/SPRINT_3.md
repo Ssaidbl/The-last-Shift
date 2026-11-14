@@ -20,7 +20,7 @@ El recinto y la criatura solo se activan en Studio y con el atributo `EchoTestRo
 ## Cómo repetir las pruebas
 
 1. **Build, formato y lint:** los tres comandos de `README.md`. En un checkout de Windows con finales de línea CRLF, `stylua --check` marca todos los archivos; comprueba el contenido que guarda git (LF), que es el que revisa CI.
-2. **Reglas:** en modo edición, pega `tests/EchoRules.spec.luau` en la barra de comandos. Resultado esperado: `EchoRules.spec PASS (73 checks)`.
+2. **Reglas:** en modo edición, pega `tests/EchoRules.spec.luau` en la barra de comandos. Resultado esperado: `EchoRules.spec PASS (82 checks)`.
 3. **Ciclo base con la criatura apagada:** sin el atributo `EchoTestRoom`, pulsa Play. El arranque no debe mostrar errores `[THE_LAST_SHIFT]` ni la línea `Dev: El Eco test enclosure started`; `Workspace.VesperComplex` debe existir y `Workspace.EchoTestRoom` no. Inicia una expedición y comprueba que llega a `ACTIVE`.
 4. **Recinto:** en la copia local, pon el atributo booleano `EchoTestRoom = true` en `Workspace` (modo edición) y pulsa Play. El jugador aparece dentro del recinto, a 600 studs al este de Vesper, en un rincón amurallado de la sala este que la patrulla no ve; sal por el hueco junto al muro sur. El Eco empieza a patrullar. Un golpe incapacita al instante: el personaje muere y reaparece en el rincón. Los ganchos de prueba son atributos de `ServerStorage.EchoDebug`, que se cambian desde la barra de comandos del servidor:
 
@@ -129,7 +129,7 @@ El recinto y la criatura solo se activan en Studio y con el atributo `EchoTestRo
 | `rojo build default.project.json` | Correcto: `Built project` |
 | `stylua --check src tests` sobre el contenido que guarda git | Correcto, sin salida |
 | `selene src tests` | Correcto: 0 errores, 0 avisos |
-| `EchoRules.spec` | Correcto: `PASS (52 checks)` en S3-01 a S3-06; 73 tras las correcciones de más abajo. En S3-01 la primera ejecución dio `FAIL (1/50)`: la prueba de recuperación caía justo en el umbral y el redondeo la dejaba corta; se corrigió la prueba, no las reglas |
+| `EchoRules.spec` | Correcto: `PASS (52 checks)` en S3-01 a S3-06; 82 tras las correcciones de más abajo. En S3-01 la primera ejecución dio `FAIL (1/50)`: la prueba de recuperación caía justo en el umbral y el redondeo la dejaba corta; se corrigió la prueba, no las reglas |
 | `MatchRules.spec` | Correcto: `PASS (46 checks)` |
 | Arranque en Play, un cliente | Correcto: arranque de servidor y cliente sin errores, `VesperComplex` con 234 piezas |
 | `codex review --base origin/main` sobre S3-01 | Sin hallazgos |
@@ -271,7 +271,24 @@ En el escenario de avisos Player1 quedó quieto y anclado dentro de la zona de b
 
 `codex review --base origin/main` sobre la rama con las tres correcciones (`b372aae`), tras `git fetch origin`: sin hallazgos.
 
-**Limitaciones.** El fallo 3 depende de cuánto tarde `ComputeAsync`; en el recinto no se puede forzar, así que el éxito y el fallo tardíos se cubren con `MonsterService.spec` y en vivo solo se observó que ocurren y se descartan. Si dos jugadores a la vista se alternan como el más cercano, el tiempo de observación se reinicia en cada cambio; la exposición por cercanía no cambia. El estado de CI del PR se anota en la entrega: desde este equipo no hay GitHub CLI.
+### Cuarta corrección: empates en el tick del límite
+
+Codex verificó las 165 comprobaciones y el CI #45 (en verde sobre `5382ef8`) y encontró un caso más: si la ruta quedaba bloqueada justo en el tick que alcanza `ChaseMaxSeconds`, el bloqueo se procesaba antes que el límite, `Search` empezaba sin la marca de persecución agotada y el mismo jugador, que nunca dejó de verse, reactivaba `Chase` en el tick siguiente.
+
+**Corrección.** En `Chase` el límite se comprueba primero y gana cualquier empate en su tick. Con la ruta bloqueada en ese tick la persecución termina como `chase timed out` y la búsqueda se centra donde está la criatura. Se revisó también el ataque: antes, un objetivo dentro del alcance en el tick del límite iniciaba `Attack`; ahora la persecución ya ha terminado y no inicia nada. Un tick antes del límite, tanto el ataque como la recuperación por ruta bloqueada funcionan como siempre. La regla está en [`DECISIONS.md`](../design/DECISIONS.md).
+
+| Prueba | Resultado |
+|---|---|
+| `EchoRules.spec` con las 9 regresiones nuevas y las reglas sin corregir | `FAIL (5/82)`: bloqueo en el tick del límite (3) y ataque en el tick del límite (2). Las de antes del límite ya pasaban |
+| `EchoRules.spec` con la regla corregida | `PASS (82 checks)` |
+| `EchoSenses.spec`, `MatchRules.spec`, `MonsterService.spec` | `PASS (25 checks)`, `PASS (46 checks)`, `PASS (21 checks)` |
+| `rojo build default.project.json`; `stylua --check src tests` y `selene src tests` sobre el contenido que guarda git | Correctos: `Built project`, sin salida, 0 errores y 0 avisos |
+| Recinto, Play simple, un cliente: objetivo siempre a la vista y fuera de alcance | Correcto: `Chase` duró 25,03 s y pasó a `Search (chase timed out)`; 5,02 s más en `Search` sin cambios de `Seeing`, sin `Chase` y sin ataques |
+| Recinto, mismo Play: objetivo quieto a 13 studs | Correcto: `Attack (in range)` a los 0,77 s de persecución y `Cooldown (attack landed)` tras el aviso |
+
+El empate exacto (ruta bloqueada o alcance en el mismo tick que el límite) no se puede provocar a voluntad en el recinto; lo cubren las regresiones de `EchoRules.spec`. En vivo solo se comprobó que el límite y el ataque normal siguen funcionando.
+
+**Limitaciones.** El fallo 3 depende de cuánto tarde `ComputeAsync`; en el recinto no se puede forzar, así que el éxito y el fallo tardíos se cubren con `MonsterService.spec` y en vivo solo se observó que ocurren y se descartan. Si dos jugadores a la vista se alternan como el más cercano, el tiempo de observación se reinicia en cada cambio; la exposición por cercanía no cambia. El estado de CI no se puede leer desde este equipo (repositorio privado, sin GitHub CLI): el CI #45 lo confirmaron el usuario y Codex, y el del commit de la cuarta corrección queda por confirmar.
 
 ## Estado de la primera entrega
 

@@ -155,17 +155,21 @@ function EchoRules.step(memory: Memory, percept: Percept, now: number, config: C
 			return { reason = "lost sight" }
 		end
 	elseif state == "Chase" then
-		if seen and seen.distance <= config.AttackRange then
+		if now - memory.since >= config.ChaseMaxSeconds then
+			-- The limit is checked first, so it wins any tie on its own tick: a chase that is out of time starts no
+			-- attack, and a path blocked on that tick does not turn it into an ordinary blocked chase, which the
+			-- sighting it already has would restart. With no route, the search is centred where the creature stands.
+			local center = if percept.blocked then percept.at or memory.goal elseif clue then clue.position else nil
+			enter(memory, "Search", now, center)
+			memory.chaseExhaustedAt = now
+			return { reason = "chase timed out" }
+		elseif seen and seen.distance <= config.AttackRange then
 			memory.targetId = seen.targetId
 			enter(memory, "Attack", now, nil)
 			return { reason = "in range" }
 		elseif percept.blocked then
 			enter(memory, "Search", now, percept.at or memory.goal)
 			return { reason = "path blocked" }
-		elseif now - memory.since >= config.ChaseMaxSeconds then
-			enter(memory, "Search", now, if clue then clue.position else nil)
-			memory.chaseExhaustedAt = now
-			return { reason = "chase timed out" }
 		elseif sightAge >= config.LoseSightSeconds and now - memory.since >= config.LoseSightSeconds then
 			enter(memory, "Search", now, if clue then clue.position else nil)
 			return { reason = "lost trail" }
