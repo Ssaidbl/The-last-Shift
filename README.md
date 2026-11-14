@@ -6,7 +6,7 @@ Repositorio de trabajo para una experiencia cooperativa de terror para Roblox.
 
 El GDD v1.2 y los documentos de diseño originales están en [`docs/design/`](docs/design/). El proyecto conserva `src/shared`, `src/server` y `src/client` como base de Rojo. El Starter v0.1 queda como referencia de diseño.
 
-**Sprint 2 (fase 1 «Core Loop») está integrado en `main`: hay un prototipo jugable de principio a fin, sin El Eco y sin progreso persistente.** El mapa A «Doble anillo» está integrado en `main` desde el [PR #12](https://github.com/Ssaidbl/The-last-Shift/pull/12) y sustituye al graybox inicial.
+**Sprint 2 (fase 1 «Core Loop») está integrado en `main`: hay un prototipo jugable de principio a fin, sin El Eco y sin progreso persistente.** El mapa A «Doble anillo» está integrado en `main` desde el [PR #12](https://github.com/Ssaidbl/The-last-Shift/pull/12) y sustituye al graybox inicial. La primera entrega de Sprint 3 (El Eco en un recinto de prueba aislado, desactivado por defecto) está en revisión en la rama `feature/s3-el-eco`; El Eco todavía no forma parte de Complejo Vesper.
 
 Qué incluye:
 
@@ -78,7 +78,7 @@ Resultado esperado: `Built project to build.rbxlx`, `stylua --check` sin salida 
    [THE_LAST_SHIFT][CLIENT] Bootstrap started
    [THE_LAST_SHIFT][CLIENT] [1/3] Shared modules loaded
    [THE_LAST_SHIFT][CLIENT] [2/3] Verified 9 RemoteEvents in ReplicatedStorage.Remotes
-   [THE_LAST_SHIFT][CLIENT] [3/3] HudController and InteractionController initialized
+   [THE_LAST_SHIFT][CLIENT] [3/3] HudController, InteractionController and EchoCueController initialized
    [THE_LAST_SHIFT][CLIENT] Bootstrap complete in N ms
    ```
 
@@ -92,7 +92,7 @@ Si Studio agota el tiempo de espera con la configuración predeterminada en Wind
 
 ### Pruebas
 
-- **Lógica:** `tests/MatchRules.spec.luau` valida la selección de objetivos, reglas, mapa y contrato de remotos en Studio; CI revisa su formato y lint. Tras sincronizar o abrir un `rojo build`, pega su contenido en la barra de comandos de Studio en modo edición; debe imprimir `[THE_LAST_SHIFT][TEST] MatchRules.spec PASS (46 checks)`.
+- **Lógica:** `tests/MatchRules.spec.luau` valida la selección de objetivos, reglas, mapa y contrato de remotos en Studio; CI revisa su formato y lint. Tras sincronizar o abrir un `rojo build`, pega su contenido en la barra de comandos de Studio en modo edición; debe imprimir `[THE_LAST_SHIFT][TEST] MatchRules.spec PASS (46 checks)`. `tests/EchoRules.spec.luau` valida de la misma forma las reglas de decisión de El Eco (Sprint 3, en curso) y debe imprimir `EchoRules.spec PASS (82 checks)`, `tests/EchoSenses.spec.luau` sus sentidos y la validación de `RequestNoiseAction` (`EchoSenses.spec PASS (25 checks)`), y `tests/MonsterService.spec.luau` que una ruta pedida para un destino anterior no se use ni bloquee el estado nuevo (`MonsterService.spec PASS (21 checks)`; tarda unos segundos y necesita que no haya criatura activa); plan y resultados en [`docs/playtests/SPRINT_3.md`](docs/playtests/SPRINT_3.md).
 - **Juego y multijugador:** sigue [`docs/playtests/SPRINT_2.md`](docs/playtests/SPRINT_2.md), que también registra los resultados de la última ejecución. Usa **Prueba → Servidor y clientes** con 1, 2 y 5 clientes. Para acelerar las pruebas, puedes bajar los tiempos de `Shared.Config.GameConfig` solo en la copia local, sin guardarla.
 
 ## Conexiones

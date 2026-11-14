@@ -150,6 +150,56 @@ The Sprint 2 graybox was a straight spine with two branches: measured on its own
 - Passages are at least 7 studs clear. El Eco's size is undefined; a wider agent would need maintenance, the gallery and the archive shelves revisited.
 - Sight lines and cover assume the first-person camera, which is not implemented yet.
 
+## Temporary implementation choices (Sprint 3 — El Eco, first delivery in review)
+
+Sprint 3 is GDD phase 2. Its first delivery is an isolated test enclosure; El Eco is not part of Complejo Vesper until that delivery has been reviewed and the open decisions below are settled. Plan, exit criteria and test results: [`docs/playtests/SPRINT_3.md`](../playtests/SPRINT_3.md).
+
+### Approved by the user for the test enclosure (13 November 2026)
+
+- **Attack effect:** a hit that lands incapacitates at once. In the enclosure the character dies and respawns there; in an expedition that is the path `MatchService` already uses to mark a member incapacitated. This is a choice for the test enclosure, not yet a decision for Complejo Vesper, and it does not settle whether rescue exists.
+
+### Implementation choices (not design decisions)
+
+- **Rules without instances:** `Server.Logic.EchoRules` holds the state machine of GDD section 6 as plain functions over a memory table. The runtime feeds it server-confirmed percepts (sight that already passed the view cone and line of sight, noise positions derived on the server) and moves the creature toward `memory.goal`. The rules never read a live player position, which is how fairness invariant 2 of ARCHITECTURE section 8 is enforced.
+- **Server-only tuning:** `Server.Config.EchoConfig`, not `Shared.Config`. GDD section 12 puts configuration in Config; AI tuning stays off the client because ARCHITECTURE section 9 forbids exposing internal AI state.
+- **How the GDD table was read:**
+  - *Patrol → Investigate* on any fresh sight or noise clue.
+  - *Investigate → Stalk* when a player is seen; *→ Search* after a short linger at the spot, or at once if no path leads there.
+  - *Search → Chase* on sight, *→ Investigate* on a new noise, *→ Patrol* when its time runs out.
+  - *Search after a chase that hit `ChaseMaxSeconds`:* the chase resumes only on a sighting that began after the limit, that is, the target left view and was seen again, or another player came into view. The unbroken sighting the chase already had does not restart it, and a noise does not either while that sighting lasts. If the search runs out with the target still in view, the creature returns to `Patrol` and detects from scratch (`Investigate`, then `Stalk` with a full exposure time). This is how "search and chase time out" (ARCHITECTURE section 8, invariant 5) and "no permanent chase lock" are kept; without it the limit lasted one tick.
+  - *Stalk → Chase* when the target comes close, stays in sight too long, or noise is heard; *→ Search* after losing sight. The time in sight is counted per player: when the creature starts watching someone else the count starts again, so time spent on one player never exposes another. Coming within `ExposeDistance` still exposes at once.
+  - *Chase → Attack* in range; *→ Search* on a lost trail, a blocked path or a maximum chase time. The maximum chase time is checked first, so it wins any tie on the tick that reaches it: a target in range on that tick is not attacked, and a path blocked on that tick still counts as a timed-out chase (searched from where the creature stands), which the sighting it already had cannot restart. One tick earlier, an attack starts and a blocked path recovers as usual. "Maximum" is read as a hard cap: nothing a chase does may begin once its time is up.
+  - *Attack → Cooldown* after a wind-up; the hit lands only if the same target is still in range and in sight.
+  - *Cooldown → Search* if the last clue is recent, otherwise *→ Patrol*.
+- **Expedition memory:** the last clue (position and time) and a capped count of heard noises that only lengthens searches. `EchoRules.new` starts it empty. Memory of hiding-spot categories waits for a hiding specification.
+- **Runtime:** `Server.Services.MonsterService` (the name ARCHITECTURE section 5 gives it) steps the rules on a fixed tick, moves the creature and logs every transition with its reason under `[THE_LAST_SHIFT][ECHO]`. Nothing starts it by default.
+- **Temporary rig:** one anchored block with no collision, moved by the server along the route by at most `speed × dt` per frame, so it cannot jump or teleport. It has no model, animation or sound, and players can walk through it.
+- **Navigation:** `PathfindingService`, with at most one request per `RepathSeconds` and none while the destination moved less than `RepathDistance`. A route that closes ahead (`Path.Blocked`) is dropped and requested again under the same limit. Whenever the route is dropped (a transition, the next patrol or search point, a closed way, nothing to walk to) the request still in flight is disowned: its answer, success or failure, is discarded and counted in `staleRoutes`, and the route is asked again for the current destination. `StartOptions.computePath` exists so that `tests/MonsterService.spec.luau` can answer a request late; nothing else sets it. With no route, the rules fall back to `Search` centred on where the creature stands; a patrol node that cannot be reached is skipped.
+- **Vision:** a cone on the X/Z plane from the creature's eyes (`Logic.EchoSenses`), then one raycast per candidate from `MonsterService`. Anything solid blocks it, glass included; other characters do not. The caller of `MonsterService.start` supplies who can be seen, so phase and party rules stay outside the creature.
+- **Noise:** `Server.Services.NoiseService` keeps a bounded queue of noises, each a type from `EchoConfig.NoiseTypes` and a position the server derived. El Eco drains it every tick and reacts to the nearest one that carries as far as it stands.
+- **`RequestNoiseAction`:** connected only by whoever calls `NoiseService.init`, with a predicate for who may make noise; by default nothing listens to the remote, as before. A request is rate limited per player first, then must be exactly one short string naming a noise marked `client`, from a living character. The position is the character's, read on the server; an extra argument such as a position rejects the request. Rejections are silent.
+- **Attack:** `MonsterService` reports the end of every wind-up to its caller as `onAttack(targetId, hit)` and applies nothing itself, so the effect stays a decision of whoever starts the creature. A dead character is no longer a target.
+- **Cues:** on every transition `MonsterService` fires the existing `MonsterCue` remote, only to the players within `CueRadius` of the creature, measured on the server. The payload (`Shared.Types.RemoteRequests.MonsterCue`) is a cue id, the creature's own position and, for the attack wind-up, how long the warning lasts. It never carries a target, a clue position or a timer other than that warning. There is one cue per state, so a nearby player can tell what the creature is visibly doing; that is the readable telegraph and signalled pressure GDD section 6 asks for.
+- **Cue presentation:** `Client.Controllers.EchoCueController` shows a placeholder line of text per cue and ignores anything that is not a known cue. No sound, animation or camera effect yet. The server does not listen to `MonsterCue`, so a client cannot emit cues or steer the creature through it.
+- **Expedition boundary:** `MonsterService.stop` followed by `start` is a new creature with an empty memory, back at its spawn, with pending noises dropped. The enclosure does that whenever `MatchService.getContext()` reports a new `runId`, so the memory never outlives an expedition. It reads the existing interface; `MatchService` and `GameStateService` are not modified.
+- **Test enclosure:** `Server.Dev.EchoTestRoom` builds two rooms joined by two doorways, 600 studs east of Vesper. The bootstrap starts it only when `RunService:IsStudio()` is true and the place sets the Workspace attribute `EchoTestRoom`; a published server never builds it, and the repository's own project file does not set the attribute. Its test hooks and the state mirror are attributes on `ServerStorage.EchoDebug`, which does not replicate. Testers start in a walled corner that no patrol leg looks into; the first version started them in the open and the creature caught them on every respawn.
+
+### Temporary values, not approved balance
+
+Every number in `EchoConfig` is a placeholder for the test enclosure. None of them is a design decision.
+
+### Decisions still open (they change gameplay)
+
+None of these blocks the enclosure; each one must be settled before El Eco enters Complejo Vesper.
+
+- What an attack does to a player in Complejo Vesper (the enclosure incapacitates at once), and whether rescue exists.
+- El Eco's size and speeds, view range and angle, and hearing radius per noise.
+- Which player actions make noise. The GDD lists running, doors, tools and dropped items; none of them exists yet, and there is no sprint. The only noise type is `DevPing`, a placeholder that exists to exercise the pipeline in the enclosure; no player action sends it.
+- Whether El Eco sees through glass. Today it does not: the sight raycast stops at any solid part.
+- How cues look and sound on the client, which cues players should get at all, and how far they carry. Today there is placeholder text for all seven states within 90 studs.
+- When El Eco exists during an expedition (from insertion, or later), where it starts, and where players are inserted or respawn relative to its patrol. In the enclosure, starting in the open got the tester caught on every respawn.
+- Patrol nodes, speeds and search radius for Complejo Vesper's rooms and corridors, some of which are 8 studs wide.
+
 ## Change-control rule
 
 Update this decision log and the GDD before changing architecture or implementation. Codex must not treat deferred ideas as approved requirements.
