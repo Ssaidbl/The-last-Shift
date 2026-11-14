@@ -286,6 +286,8 @@ Codex verificó las 165 comprobaciones y el CI #45 (en verde sobre `5382ef8`) y 
 | Recinto, Play simple, un cliente: objetivo siempre a la vista y fuera de alcance | Correcto: `Chase` duró 25,03 s y pasó a `Search (chase timed out)`; 5,02 s más en `Search` sin cambios de `Seeing`, sin `Chase` y sin ataques |
 | Recinto, mismo Play: objetivo quieto a 13 studs | Correcto: `Attack (in range)` a los 0,77 s de persecución y `Cooldown (attack landed)` tras el aviso |
 
+Revisión independiente con `codex review --base origin/main` sobre `b73190e`, tras `git fetch origin`: sin hallazgos.
+
 El empate exacto (ruta bloqueada o alcance en el mismo tick que el límite) no se puede provocar a voluntad en el recinto; lo cubren las regresiones de `EchoRules.spec`. En vivo solo se comprobó que el límite y el ataque normal siguen funcionando.
 
 **Limitaciones.** El fallo 3 depende de cuánto tarde `ComputeAsync`; en el recinto no se puede forzar, así que el éxito y el fallo tardíos se cubren con `MonsterService.spec` y en vivo solo se observó que ocurren y se descartan. Si dos jugadores a la vista se alternan como el más cercano, el tiempo de observación se reinicia en cada cambio; la exposición por cercanía no cambia. El estado de CI no se puede leer desde este equipo (repositorio privado, sin GitHub CLI): el CI #45 lo confirmaron el usuario y Codex, y el del commit de la cuarta corrección queda por confirmar.
