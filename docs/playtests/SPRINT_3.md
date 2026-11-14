@@ -380,6 +380,8 @@ Todo el movimiento con teclas por MCP; ningún teletransporte después de aparec
 
 No se llegó a probar una esquiva con teclado: la secuencia de teclas se envía entera y no reacciona al aviso.
 
+Revisión independiente con `codex review --base origin/main` sobre `aa6666a`, tras `git fetch origin`: sin hallazgos.
+
 ## Estado de la primera entrega
 
 Los seis cambios están hechos y cada uno cumplió su criterio de salida en el recinto. Queda fuera de esta entrega, y pendiente:
