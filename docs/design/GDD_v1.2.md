@@ -184,6 +184,20 @@ Crear cinco objetivos modulares y seleccionar tres por expedición. La combinaci
 
 Victoria: al menos un jugador se extrae; las pruebas opcionales extraídas dan una bonificación limitada. Derrota: equipo incapacitado o tiempo agotado; se conserva el progreso parcial elegible. El servidor determina el resultado y evita recompensas duplicadas mediante un runId único.
 
+### Incapacitación y rescate (primera versión)
+
+Decidido por el usuario el 13 de noviembre de 2026. Concreta el «sistema de incapacitación breve» de la sección 8; los tiempos son configurables y se ajustan con pruebas.
+
+- Un ataque de El Eco que acierta no elimina: deja al jugador **caído** durante 20 segundos. Un jugador caído no se mueve, no interactúa, no se extrae, suelta lo que lleva (el objeto vuelve a su sitio) y deja de ser un objetivo para El Eco.
+
+- Un compañero activo puede levantarlo con una interacción sostenida de 3 segundos junto a él. El servidor valida la fase, quién rescata y a quién, la distancia, la línea de visión, el tiempo sostenido y que los dos sigan siendo elegibles al terminar. El jugador levantado vuelve a estar activo en el mismo lugar.
+
+- Si los 20 segundos se agotan sin rescate, el jugador queda incapacitado para el resto de la expedición y la observa desde el lobby, como ya ocurría al morir.
+
+- En solitario (expedición con un solo miembro) no hay quien rescate: el jugador se levanta solo al cabo de los 20 segundos, una única vez por expedición. La segunda caída lo incapacita.
+
+- La expedición no termina mientras quede un miembro activo, o un jugador en solitario caído con su recuperación disponible. Si no queda nadie activo y nadie puede levantarse, termina en ese momento sin esperar a que venzan los 20 segundos.
+
 ## 5. Diseño de la primera instalación
 
 ### Layout de alto nivel
@@ -198,6 +212,18 @@ La instalación se construye como un conjunto de zonas conectadas por rutas prin
 | Líneas de visión | Alternar pasillos largos con interrupciones visuales; evitar embudos injustos. |
 | Hitos visuales | Cada zona debe distinguirse por forma, señalética, iluminación y sonido. |
 | Puntos de interacción | Todas las interacciones críticas tienen ubicación y distancia validadas en servidor. |
+
+### Variación por expedición (primera versión)
+
+Decidido por el usuario el 13 de noviembre de 2026. La geometría no cambia; cambia lo que hay que encontrar y por dónde ronda El Eco.
+
+- El servidor decide al empezar cada expedición un reparto aleatorio: qué objetivos, en qué candidatos aparecen fusibles, paneles, cinta y muestra, y en qué orden van los sensores. Todo sale de una semilla, de modo que una expedición se puede reproducir en pruebas.
+
+- Solo se usan candidatos comprobados sobre el mapa construido: sin nada que los ocupe y con ruta a pie desde la entrada. Se reparten entre zonas distintas siempre que se puede, y una expedición no repite el reparto completo de la anterior si existe otro válido.
+
+- Los dispositivos que sirven de referencia no se mueven: el terminal y los sensores identificados, la esclusa de muestras y las palancas.
+
+- El punto de aparición de El Eco y el orden de sus circuitos de patrulla también varían en cada expedición (sección 6).
 
 ### Diseño de tensión
 
@@ -249,6 +275,24 @@ Silueta alta, delgada y asimétrica; movimiento contenido cuando acecha y abrupt
 - Memoria de comportamiento: contadores acotados por expedición, como uso repetido de una zona de escondite o ruido frecuente. Modifican pesos de búsqueda, no revelan la ubicación del jugador.
 
 - Señuelos: el Eco puede generar sonidos ambientales pregrabados (pasos, intercomunicador, golpe), nunca clonar voz real del jugador.
+
+### El Eco en Complejo Vesper (primera versión)
+
+Decidido por el usuario el 13 de noviembre de 2026. Alcance, patrulla y avisos son valores configurables de esta versión, no balance cerrado.
+
+- **Aparición:** El Eco no existe durante el briefing ni la inserción. Aparece 20 segundos después de que la expedición entre en su fase activa, en una ubicación elegida al azar entre las seguras: lejos de todos los miembros activos, fuera de su vista, con espacio y con ruta hasta su patrulla, nunca en la sala de briefing ni en el acceso de servicio y nunca en un paso que sea el único entre dos partes del mapa. Si en ese momento ninguna ubicación es segura, espera y vuelve a evaluar un número limitado de veces; si sigue sin haberla, esa expedición transcurre sin criatura y el servidor lo registra. La posición de los jugadores solo se consulta para proteger esa aparición. Una vez activo, El Eco solo se desplaza andando: nunca se recoloca.
+
+- **Patrulla:** recorre circuitos que cubren los dos anillos de la instalación. El orden y el sentido de los circuitos cambian en cada expedición.
+
+- **Cristal:** El Eco ve a través de los paneles de cristal de la instalación, igual que los jugadores, y no puede atravesarlos. Los muros y los marcos opacos siguen ocultando.
+
+- **Ruido:** en esta versión solo hacen ruido las acciones de objetivo que el servidor acepta (recoger, instalar un fusible, extraer la cinta, alinear un sensor, depositar la muestra, activar una palanca). El ruido nace en la posición validada de esa acción y su alcance es configurable por tipo. Correr, puertas, herramientas y objetos caídos quedan para más adelante.
+
+- **Objetivos válidos:** solo los miembros activos de la expedición. Espectadores, caídos, incapacitados y extraídos no son objetivos.
+
+- **Ataque:** conserva el aviso previo y su ventana para esquivar. Lo que hace un golpe que acierta está en la sección 4, «Incapacitación y rescate».
+
+- **Ritmo:** presión y descanso. La espera inicial, el aviso antes del ataque, la recuperación obligatoria tras cada golpe y la vuelta a la patrulla dan al equipo periodos de calma entre encuentros (sección 5, «Diseño de tensión»).
 
 ### Adaptación justa
 
