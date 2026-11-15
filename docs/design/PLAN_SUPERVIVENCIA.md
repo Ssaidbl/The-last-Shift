@@ -141,7 +141,7 @@ Cambios respecto al plan inicial: la postura deja de activarse sola al entrar en
 | Hito | Estado |
 |---|---|
 | 1. Un solo responsable del movimiento | Hecho; ver el registro de pruebas |
-| 2. Sprint y stamina | Pendiente |
+| 2. Sprint y stamina | Candidato; ver el registro de pruebas y sus pendientes |
 | 3. El Eco: percepción y persecución | Pendiente |
 | 4. Conductos y pasos estrechos | Pendiente |
 | 5. El Eco y los conductos | Pendiente |
