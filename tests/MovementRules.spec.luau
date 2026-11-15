@@ -67,6 +67,15 @@ check("setting a modifier again replaces its value", near(MovementRules.speed(BA
 
 check("a negative multiplier is refused", not pcall(MovementRules.set, {}, "x", -1))
 check("a multiplier that is not a number is refused", not pcall(MovementRules.set, {}, "x", 0 / 0))
+check("an infinite multiplier is refused", not pcall(MovementRules.set, {}, "x", math.huge))
+check("a negative infinite multiplier is refused", not pcall(MovementRules.set, {}, "x", -math.huge))
+local refused: { [string]: number } = { downed = 0 }
+pcall(MovementRules.set, refused, "x", math.huge)
+check(
+	"a refused multiplier leaves the modifiers as they were, and the speed a number",
+	refused.x == nil and MovementRules.speed(BASE, refused) == 0
+)
+check("a multiplier of 0 is accepted", pcall(MovementRules.set, {}, "x", 0))
 
 local result = if #failures == 0
 	then `PASS ({checks} checks)`

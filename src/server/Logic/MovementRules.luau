@@ -10,10 +10,13 @@ export type Modifiers = { [string]: number }
 
 local MovementRules = {}
 
--- Sets, replaces or (with nil) removes one modifier. Errors on a multiplier that is negative or not a number:
--- that is a programming error, never a player input.
+-- Sets, replaces or (with nil) removes one modifier. Errors on a multiplier that is negative or not finite (NaN
+-- or infinity, which times a modifier of 0 would give NaN): that is a programming error, never a player input.
 function MovementRules.set(modifiers: Modifiers, key: string, multiplier: number?)
-	assert(multiplier == nil or (multiplier == multiplier and multiplier >= 0), `invalid multiplier for {key}`)
+	assert(
+		multiplier == nil or (multiplier == multiplier and multiplier >= 0 and multiplier < math.huge),
+		`invalid multiplier for {key}`
+	)
 	modifiers[key] = multiplier
 end
 

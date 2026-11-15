@@ -26,17 +26,30 @@ end
 
 local MovementService = {}
 
+-- A character of `player` appeared, or was already there when the service started: it starts clean, at the base
+-- speed. Yields while the Humanoid loads. A callback for a character the player no longer has does nothing, before
+-- and after that wait, so it can neither wipe the state of the current character nor write to an old one.
+function MovementService.adoptCharacter(player: Player, character: Model)
+	if player.Character ~= character then
+		return
+	end
+	modifiers[player] = nil
+	if character:WaitForChild("Humanoid", 10) and player.Character == character then
+		apply(player)
+	end
+end
+
 -- Connects the player lifecycle. Call once from the bootstrap, before any service sets a modifier.
 function MovementService.init()
 	assert(not connected, "MovementService.init called twice")
 	connected = true
 	local function onPlayer(player: Player)
 		player.CharacterAdded:Connect(function(character: Model)
-			modifiers[player] = nil
-			if character:WaitForChild("Humanoid", 10) and player.Character == character then
-				apply(player)
-			end
+			MovementService.adoptCharacter(player, character)
 		end)
+		if player.Character then
+			task.spawn(MovementService.adoptCharacter, player, player.Character)
+		end
 	end
 	Players.PlayerAdded:Connect(onPlayer)
 	for _, player in Players:GetPlayers() do
