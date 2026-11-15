@@ -1,9 +1,10 @@
 --!strict
 
--- Checks that El Eco never walks, or gives up on, a route that was asked for a destination it no longer has.
+-- Checks that El Eco never walks, or gives up on, a route that was asked for a destination it no longer has, and
+-- that its sight passes through the parts its caller marks as see-through and through nothing else.
 -- Run it in Roblox Studio in Edit mode, with no creature active (command bar or MCP execute_luau): it starts
 -- MonsterService with a path computation it controls, so it can answer a request late. It takes a few seconds,
--- parents nothing to the place, and prints and returns PASS or FAIL.
+-- removes the few parts it puts in Workspace for the sight cases, and prints and returns PASS or FAIL.
 
 local ServerScriptService = game:GetService("ServerScriptService")
 
@@ -149,6 +150,67 @@ else
 		return debug().state == "Search"
 	end) and sawBlockedPath())
 	finish()
+
+	-- Sight: an opaque part hides a target, a part the caller marks as see-through does not, and a see-through
+	-- part with an opaque one behind it still hides. The parts live in Workspace only while the case runs.
+	local ORIGIN = Vector3.new(0, 5000, 0) -- far from anything the place holds
+	local function sees(obstacles: { { z: number, glass: boolean } }): boolean
+		local folder = Instance.new("Folder")
+		folder.Name = "MonsterServiceSpec"
+		local character = Instance.new("Model")
+		local root = Instance.new("Part")
+		root.Name = "HumanoidRootPart"
+		root.Anchored = true
+		root.Size = Vector3.new(2, 2, 1)
+		root.CFrame = CFrame.new(ORIGIN + Vector3.new(0, 3, -30)) -- straight ahead: a new creature faces -Z
+		root.Parent = character
+		Instance.new("Humanoid").Parent = character
+		character.Parent = folder
+		local seeThrough: { Instance } = {}
+		for _, obstacle in obstacles do
+			local pane = Instance.new("Part")
+			pane.Anchored = true
+			pane.Size = Vector3.new(20, 12, 1)
+			pane.CFrame = CFrame.new(ORIGIN + Vector3.new(0, 6, obstacle.z))
+			pane.Parent = folder
+			if obstacle.glass then
+				table.insert(seeThrough, pane)
+			end
+		end
+		folder.Parent = workspace
+		requests = {}
+		MonsterService.start({
+			spawn = ORIGIN,
+			patrol = { ORIGIN + NODE },
+			parent = folder,
+			seeThrough = seeThrough,
+			targets = function()
+				return { { id = 1, character = character } }
+			end,
+			onAttack = function() end,
+			computePath = computePath, -- never answered: the creature stands still and keeps facing -Z
+		})
+		task.wait(0.6) -- several ticks
+		local saw = debug().seeing
+		finish()
+		folder:Destroy()
+		return saw
+	end
+	check("sight: nothing in the way, the target is seen", sees({}))
+	check("sight: an opaque wall hides the target", not sees({ { z = -10, glass = false } }))
+	check("sight: a glass pane does not hide the target", sees({ { z = -10, glass = true } }))
+	check(
+		"sight: a glass pane with a wall behind it hides the target",
+		not sees({ { z = -10, glass = true }, { z = -20, glass = false } })
+	)
+	check(
+		"sight: a wall with a glass pane behind it hides the target",
+		not sees({ { z = -10, glass = false }, { z = -20, glass = true } })
+	)
+	check(
+		"sight: two glass panes do not hide the target",
+		sees({ { z = -10, glass = true }, { z = -20, glass = true } })
+	)
 end
 
 local summary = if #failures == 0

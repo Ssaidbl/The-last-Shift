@@ -24,6 +24,7 @@ local PHASE_TITLES = {
 
 local STATUS_TEXT = {
 	active = "En la instalación",
+	downed = "Caído",
 	incapacitated = "Incapacitado",
 	disconnected = "Desconectado",
 	extracted = "Extraído",
@@ -283,6 +284,7 @@ function HudController.init(Shared: any, remotesFolder: Folder)
 			end
 			local spectatorText = if not member
 				then "Observas desde el lobby: te unirás a la próxima expedición."
+				elseif member.status == "downed" then "Has caído. Espera a que te levanten o a recuperarte."
 				elseif member.status == "incapacitated" then "Estás incapacitado: observa desde el lobby."
 				elseif member.status == "extracted" then "Te has extraído. Espera al resto del equipo."
 				else nil

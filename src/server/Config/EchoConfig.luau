@@ -37,8 +37,24 @@ return table.freeze({
 
 	-- Noise. `radius` is how far it carries; `client` lets RequestNoiseAction ask for it.
 	-- DevPing only exists to exercise the pipeline in the test enclosure: no player action makes noise yet.
+	-- The other types are objective actions the server accepted in Complejo Vesper; no client can ask for them.
 	NoiseTypes = table.freeze({
 		DevPing = table.freeze({ radius = 45, client = true }),
+		ItemPickup = table.freeze({ radius = 30, client = false }),
+		PanelInstall = table.freeze({ radius = 70, client = false }),
+		TapeExtract = table.freeze({ radius = 45, client = false }),
+		SensorAlign = table.freeze({ radius = 45, client = false }),
+		SampleDeposit = table.freeze({ radius = 45, client = false }),
+		LeverPull = table.freeze({ radius = 70, client = false }),
+	}),
+	-- Which noise an accepted objective action makes, by RequestInteract action id. An action missing here is silent.
+	ObjectiveNoise = table.freeze({
+		pickup = "ItemPickup",
+		install = "PanelInstall",
+		extract = "TapeExtract",
+		align = "SensorAlign",
+		deposit = "SampleDeposit",
+		pull = "LeverPull",
 	}),
 	NoiseRequestIntervalSeconds = 1,
 	NoiseQueueLimit = 16,
@@ -62,4 +78,16 @@ return table.freeze({
 	SearchRadius = 20,
 	AgentRadius = 2,
 	AgentHeight = 7,
+
+	-- El Eco inside Complejo Vesper expeditions (GDD section 6, "El Eco en Complejo Vesper"). Off by default.
+	Vesper = table.freeze({
+		Enabled = false,
+		-- It appears this long after the expedition enters ACTIVE (approved: 20 s).
+		SpawnDelaySeconds = 20,
+		-- A spawn is safe only this far from every active member; kept above CueRadius so nobody is in cue range.
+		SpawnMinDistance = 100,
+		-- With no safe spawn it waits and evaluates again, this many times in total; then the run has no creature.
+		SpawnRetrySeconds = 5,
+		SpawnMaxAttempts = 6,
+	}),
 })

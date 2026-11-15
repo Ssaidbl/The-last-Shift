@@ -77,6 +77,90 @@ check("one extraction is a success", outcome == "success" and reason == "extract
 outcome, reason = MatchRules.extractionOutcome(0)
 check("no extraction is a failure", outcome == "failure" and reason == "no_extraction")
 
+-- Downed members (GDD section 4, "Incapacitación y rescate").
+check("a solo member with a recovery left gets up alone", MatchRules.downExpiry(1, 1) == "recover")
+check("a solo member with no recovery left is out", MatchRules.downExpiry(1, 0) == "incapacitated")
+check("in a party nobody gets up alone", MatchRules.downExpiry(2, 1) == "incapacitated")
+check("an active member keeps the run going", MatchRules.partyCanContinue({ "downed", "active" }, 0))
+check("a solo downed member with a recovery left keeps it going", MatchRules.partyCanContinue({ "downed" }, 1))
+check("a solo downed member without one does not", not MatchRules.partyCanContinue({ "downed" }, 0))
+check(
+	"a party with everybody downed cannot continue, recovery or not",
+	not MatchRules.partyCanContinue({ "downed", "downed" }, 1)
+)
+check(
+	"a downed member whose teammates are all out cannot be rescued",
+	not MatchRules.partyCanContinue({ "downed", "disconnected", "incapacitated", "extracted" }, 1)
+)
+check("nobody left cannot continue", not MatchRules.partyCanContinue({ "incapacitated", "extracted" }, 1))
+-- One fall, resolved once: this is the function MatchService calls from the rescue request and from the timer.
+-- The limit is the server clock (downedAt + 20 s), not the moment the timer happens to run.
+local LIMIT = Shared.GameConfig.DownedSeconds
+local function fallAt(downedAt: number): any
+	return { downedAt = downedAt }
+end
+local function resolveIn(fall: any, cause: string, now: number, partySize: number?, recoveries: number?): any
+	return MatchRules.resolveFall(fall, cause, now, LIMIT, partySize or 2, recoveries or 0)
+end
+local fall = fallAt(100)
+check("a rescue just before the limit lifts the member", resolveIn(fall, "rescue", 100 + LIMIT - 0.001) == "rescued")
+check("a rescue right after the fall lifts the member", resolveIn(fallAt(100), "rescue", 100) == "rescued")
+fall = fallAt(100)
+check(
+	"a rescue exactly at the limit expires the fall instead",
+	resolveIn(fall, "rescue", 100 + LIMIT) == "incapacitated"
+)
+check("and that fall stays expired", fall.outcome == "incapacitated")
+fall = fallAt(100)
+check(
+	"a rescue after the limit expires the fall instead",
+	resolveIn(fall, "rescue", 100 + LIMIT + 5) == "incapacitated"
+)
+-- Request first, timer second.
+fall = fallAt(100)
+check("request then timer: the request rescues", resolveIn(fall, "rescue", 110) == "rescued")
+check("request then timer: the timer changes nothing", resolveIn(fall, "timer", 100 + LIMIT) == nil)
+check("request then timer: the member stays rescued", fall.outcome == "rescued")
+-- Timer first, request second.
+fall = fallAt(100)
+check("timer then request: the timer expires the fall", resolveIn(fall, "timer", 100 + LIMIT) == "incapacitated")
+check("timer then request: the request changes nothing", resolveIn(fall, "rescue", 100 + LIMIT + 0.01) == nil)
+check("timer then request: the member stays out", fall.outcome == "incapacitated")
+-- The request is handled at the limit, before the timer callback has run.
+fall = fallAt(100)
+check("late request before the timer ran: not accepted", resolveIn(fall, "rescue", 100 + LIMIT) == "incapacitated")
+check("late request before the timer ran: the timer then changes nothing", resolveIn(fall, "timer", 100 + LIMIT) == nil)
+check("late request before the timer ran: a second request changes nothing", resolveIn(fall, "rescue", 105) == nil)
+check("late request before the timer ran: the member stays out", fall.outcome == "incapacitated")
+-- Two rescue requests: one rescue.
+fall = fallAt(100)
+check("two requests: the first rescues", resolveIn(fall, "rescue", 103) == "rescued")
+check("two requests: the second changes nothing", resolveIn(fall, "rescue", 103) == nil and fall.outcome == "rescued")
+-- Solo: the timer gives the automatic recovery once; without it the member is out.
+fall = fallAt(100)
+check("solo: the timer recovers the member", resolveIn(fall, "timer", 100 + LIMIT, 1, 1) == "recover")
+check(
+	"solo: a second timer changes nothing",
+	resolveIn(fall, "timer", 100 + LIMIT, 1, 1) == nil and fall.outcome == "recover"
+)
+check(
+	"solo with no recovery left: the timer puts the member out",
+	resolveIn(fallAt(100), "timer", 100 + LIMIT, 1, 0) == "incapacitated"
+)
+check(
+	"a timer that runs late still expires the fall",
+	resolveIn(fallAt(100), "timer", 100 + LIMIT + 3) == "incapacitated"
+)
+
+check("a solo member who is out for good cannot continue", not MatchRules.partyCanContinue({ "incapacitated" }, 1))
+check("an empty party cannot continue", not MatchRules.partyCanContinue({}, 1))
+check(
+	"downed and rescue timings are configured",
+	Shared.GameConfig.DownedSeconds == 20
+		and Shared.GameConfig.RescueHoldSeconds == 3
+		and Shared.GameConfig.SoloAutoRecoveries == 1
+)
+
 -- Data consistency.
 check("five objectives defined", #ids == 5)
 check("objectives per run fits the list", Shared.GameConfig.ObjectivesPerRun <= #ids)

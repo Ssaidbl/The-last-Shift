@@ -1,6 +1,7 @@
 --!strict
 
--- Chooses the run's objectives and owns their server-side truth (ARCHITECTURE.md section 5, GDD v1.2 section 4).
+-- Places the run's objectives from its plan and owns their server-side truth (ARCHITECTURE.md section 5, GDD v1.2
+-- section 4). It also hosts the run's other allowlisted interactions, such as rescuing a downed teammate.
 -- Server-only singleton. Interactions follow the GDD section 13 contract: the client sends
 -- RequestInteract(interactionId, actionId) and this module validates it (allowlisted IDs of the current run, phase,
 -- party and living state via hooks, cooldown, distance, line of sight, hold time, item state).
@@ -12,6 +13,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = require(ReplicatedStorage.Shared)
 local RemoteRequests = require(ReplicatedStorage.Shared.Types.RemoteRequests)
+local ExpeditionPlan = require(script.Parent.Parent.Logic.ExpeditionPlan)
 local MatchRules = require(script.Parent.Parent.Logic.MatchRules)
 local MapService = require(script.Parent.MapService)
 
@@ -22,7 +24,7 @@ local DONE_COLOR = Color3.fromRGB(90, 200, 120)
 local ERROR_COLOR = Color3.fromRGB(220, 70, 70)
 local LOCKED_COLOR = Color3.fromRGB(90, 90, 96)
 local LEVER_COUNT = 2
-local PANEL_COUNT = 2
+local PANEL_COUNT = ExpeditionPlan.PanelCount
 -- Network slack for server-measured holds: the hold may look this much shorter, and the request must arrive
 -- within the window after the hold completes.
 local HOLD_TOLERANCE_SECONDS = 0.25
@@ -33,6 +35,20 @@ export type Hooks = {
 	feedback: (player: Player, response: RemoteRequests.InteractionFeedback) -> (),
 	onChanged: () -> (),
 	onAllComplete: () -> (),
+	-- An objective action was accepted at this validated position (the prop's). Not called for other interactions.
+	onObjectiveAction: ((actionId: string, position: Vector3) -> ())?,
+}
+
+-- An interaction of the run that belongs to no objective. `handler` returns a rejection message, or nil.
+export type ExtraInteraction = {
+	id: string,
+	actionId: string,
+	actionText: string,
+	objectText: string,
+	position: Vector3, -- centre of its marker
+	holdSeconds: number,
+	doneMessage: string,
+	handler: (player: Player) -> string?,
 }
 
 type Carry = {
@@ -48,7 +64,8 @@ type Status = { progress: string, complete: boolean, locked: boolean }
 type Interaction = {
 	prop: BasePart,
 	prompt: ProximityPrompt,
-	objectiveId: string,
+	objectiveId: string?, -- nil for an extra interaction
+	doneMessage: string?,
 	actionId: string,
 	holdSeconds: number,
 	handler: (player: Player) -> string?,
@@ -136,13 +153,13 @@ end
 local function connectPrompt(
 	run: Run,
 	prop: BasePart,
-	objectiveId: string,
+	objectiveId: string?,
 	interactionId: string,
 	actionId: string,
 	actionText: string,
 	holdSeconds: number,
 	handler: (player: Player) -> string?
-)
+): Interaction
 	assert(run.interactions[interactionId] == nil, `duplicate interaction {interactionId}`)
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = actionText
@@ -153,7 +170,7 @@ local function connectPrompt(
 	prompt:SetAttribute("InteractionId", interactionId)
 	prompt:SetAttribute("ActionId", actionId)
 	prompt.Parent = prop
-	run.interactions[interactionId] = {
+	local interaction: Interaction = {
 		prop = prop,
 		prompt = prompt,
 		objectiveId = objectiveId,
@@ -161,6 +178,7 @@ local function connectPrompt(
 		holdSeconds = holdSeconds,
 		handler = handler,
 	}
+	run.interactions[interactionId] = interaction
 	if holdSeconds > 0 then
 		-- Hold timing is measured on the server from the prompt's own replicated hold events.
 		table.insert(
@@ -177,6 +195,7 @@ local function connectPrompt(
 			end)
 		)
 	end
+	return interaction
 end
 
 local function refreshLocks(run: Run)
@@ -259,16 +278,16 @@ local function consume(run: Run, player: Player): Carry?
 	return carry
 end
 
-local function setupRestorePower(run: Run, random: Random)
+local function setupRestorePower(run: Run, plan: ExpeditionPlan.Plan)
 	local id = "RestorePower"
 	setProgress(run, id, `0/{PANEL_COUNT} paneles`)
-	for index, position in MatchRules.pick(MapService.getPoints("Fuse"), PANEL_COUNT, random) do
+	for index, position in plan.points.Fuse do
 		local fuse = makeProp("Fusible", position, Vector3.new(1, 2, 1))
 		connectPrompt(run, fuse, id, `fuse_{index}`, "pickup", "Recoger", 0, function(player)
 			return pickUp(run, player, fuse, "fuse")
 		end)
 	end
-	for index, position in MatchRules.pick(MapService.getPoints("Panel"), PANEL_COUNT, random) do
+	for index, position in plan.points.Panel do
 		local panel = makeProp("Panel eléctrico", position, Vector3.new(3, 5, 1))
 		connectPrompt(
 			run,
@@ -301,10 +320,10 @@ local function setupRestorePower(run: Run, random: Random)
 	end
 end
 
-local function setupRecoverTape(run: Run, random: Random)
+local function setupRecoverTape(run: Run, plan: ExpeditionPlan.Plan)
 	local id = "RecoverTape"
 	setProgress(run, id, "Cinta sin recuperar")
-	local position = MatchRules.pick(MapService.getPoints("Tape"), 1, random)[1]
+	local position = plan.points.Tape[1]
 	local tape = makeProp("Cinta de registro", position, Vector3.new(1.5, 1, 1))
 	connectPrompt(run, tape, id, "tape", "extract", "Extraer grabación", Config.TapeHoldSeconds, function()
 		tape:Destroy()
@@ -313,11 +332,11 @@ local function setupRecoverTape(run: Run, random: Random)
 	end)
 end
 
-local function setupCalibrateSensors(run: Run, random: Random)
+local function setupCalibrateSensors(run: Run, plan: ExpeditionPlan.Plan)
 	local id = "CalibrateSensors"
 	local labels = MapService.getSensorLabels()
 	local positions = MapService.getPoints("Sensor")
-	run.sensorOrder = MatchRules.pick({ 1, 2, 3 }, #positions, random)
+	run.sensorOrder = plan.sensorOrder
 	setProgress(run, id, `0/{#positions} sensores`)
 
 	-- The clue (GDD section 4: communicated by clues, not blind trial): a terminal shows the run's order.
@@ -389,10 +408,10 @@ local function setupCalibrateSensors(run: Run, random: Random)
 	end
 end
 
-local function setupSecureSample(run: Run, random: Random)
+local function setupSecureSample(run: Run, plan: ExpeditionPlan.Plan)
 	local id = "SecureSample"
 	setProgress(run, id, "Contenedor sin asegurar")
-	local position = MatchRules.pick(MapService.getPoints("Sample"), 1, random)[1]
+	local position = plan.points.Sample[1]
 	local container = makeProp("Contenedor de muestra", position, Vector3.new(2, 2, 2))
 	connectPrompt(run, container, id, "sample", "pickup", "Recoger", 0, function(player)
 		local errorMessage = pickUp(run, player, container, "sample")
@@ -472,12 +491,12 @@ end
 
 local ObjectiveService = {}
 
--- Selects GameConfig.ObjectivesPerRun objectives without duplicates and spawns their props.
-function ObjectiveService.start(random: Random, hooks: Hooks)
+-- Spawns the props of the plan's objectives where the plan says (Logic/ExpeditionPlan).
+function ObjectiveService.start(plan: ExpeditionPlan.Plan, hooks: Hooks)
 	assert(current == nil, "ObjectiveService.start called while a run is active")
 	local run: Run = {
 		hooks = hooks,
-		selected = MatchRules.pick(Shared.Objectives.Ids, Config.ObjectivesPerRun, random),
+		selected = table.clone(plan.selected),
 		status = {},
 		connections = {},
 		interactions = {},
@@ -498,18 +517,52 @@ function ObjectiveService.start(random: Random, hooks: Hooks)
 	end
 	for _, id in run.selected do
 		if id == "RestorePower" then
-			setupRestorePower(run, random)
+			setupRestorePower(run, plan)
 		elseif id == "RecoverTape" then
-			setupRecoverTape(run, random)
+			setupRecoverTape(run, plan)
 		elseif id == "CalibrateSensors" then
-			setupCalibrateSensors(run, random)
+			setupCalibrateSensors(run, plan)
 		elseif id == "SecureSample" then
-			setupSecureSample(run, random)
+			setupSecureSample(run, plan)
 		elseif id == "ReleaseExtraction" then
 			setupReleaseExtraction(run)
 		end
 	end
 	refreshLocks(run)
+end
+
+-- Adds an interaction that belongs to no objective, with a small marker for its prompt. It goes through the same
+-- request checks as an objective interaction. Returns false when no run is active or the id is taken.
+function ObjectiveService.addInteraction(extra: ExtraInteraction): boolean
+	local run = current
+	if not run or run.interactions[extra.id] then
+		return false
+	end
+	local marker = Instance.new("Part")
+	marker.Name = extra.objectText
+	marker.Anchored = true
+	marker.CanCollide = false
+	marker.CanQuery = false
+	marker.Size = Vector3.new(1, 1, 1)
+	marker.CFrame = CFrame.new(extra.position)
+	marker.Color = PROP_COLOR
+	marker.Material = Enum.Material.Neon
+	marker.Parent = MapService.getPropsFolder()
+	local interaction =
+		connectPrompt(run, marker, nil, extra.id, extra.actionId, extra.actionText, extra.holdSeconds, extra.handler)
+	interaction.doneMessage = extra.doneMessage
+	-- The marker floats inside a character, which would hide the prompt; the server checks line of sight anyway.
+	interaction.prompt.RequiresLineOfSight = false
+	return true
+end
+
+function ObjectiveService.removeInteraction(interactionId: string)
+	local run = current
+	local interaction = run and run.interactions[interactionId]
+	if run and interaction and interaction.objectiveId == nil then
+		run.interactions[interactionId] = nil
+		interaction.prop:Destroy() -- takes the prompt and its hold connections with it
+	end
 end
 
 local function respond(
@@ -568,7 +621,9 @@ function ObjectiveService.handleInteract(player: Player, ...: unknown)
 		respond(run, player, interaction, "rejected", "Esta interacción ya está completada o no está disponible.")
 		return
 	end
-	if run.status[interaction.objectiveId].complete then
+	local objectiveId = interaction.objectiveId
+	local status = if objectiveId then run.status[objectiveId] else nil
+	if status and status.complete then
 		respond(run, player, interaction, "rejected", "Este objetivo ya está completado.")
 		return
 	end
@@ -595,10 +650,18 @@ function ObjectiveService.handleInteract(player: Player, ...: unknown)
 		return
 	end
 
+	local position = interaction.prop.Position -- the handler may destroy the prop
 	local handlerMessage = interaction.handler(player)
-	local status = run.status[interaction.objectiveId]
-	local message = handlerMessage or if status.complete then "Objetivo completado." else `Progreso: {status.progress}.`
+	local message = handlerMessage
+		or interaction.doneMessage
+		or if status and status.complete
+			then "Objetivo completado."
+			elseif status then `Progreso: {status.progress}.`
+			else "Hecho."
 	respond(run, player, interaction, if handlerMessage then "rejected" else "accepted", message)
+	if not handlerMessage and objectiveId and run.hooks.onObjectiveAction then
+		run.hooks.onObjectiveAction(interaction.actionId, position)
+	end
 end
 
 function ObjectiveService.getSelected(): { string }

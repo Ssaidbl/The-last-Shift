@@ -10,7 +10,8 @@ export type RequestNoiseAction = (noiseType: string) -> ()
 export type RequestContractClaim = (contractId: string) -> ()
 
 -- Server-to-client payloads. Only the server builds and fires them.
-export type MemberStatus = "active" | "incapacitated" | "disconnected" | "extracted"
+-- "downed" is temporary: a teammate may still rescue the member, or their time runs out.
+export type MemberStatus = "active" | "downed" | "incapacitated" | "disconnected" | "extracted"
 
 export type PartyMember = {
 	userId: number,

@@ -48,6 +48,7 @@ export type StartOptions = {
 	targets: () -> { Target }, -- who can be seen right now; the caller applies phase and party rules
 	onAttack: (targetId: number, hit: boolean) -> (), -- a wind-up ended; the caller decides what a hit does
 	cue: RemoteEvent?, -- the MonsterCue remote; without it clients get no cues
+	seeThrough: { Instance }?, -- solid parts that do not block sight (glass panes); everything else does
 	random: Random?,
 	computePath: ComputePath?, -- tests replace PathfindingService to decide when and how a request answers
 }
@@ -89,6 +90,7 @@ type Run = {
 	onAttack: (targetId: number, hit: boolean) -> (),
 	cue: RemoteEvent?,
 	sightParams: RaycastParams,
+	seeThrough: { Instance },
 	seeing: boolean,
 	searchPoint: Vector3?,
 	facing: Vector3,
@@ -252,12 +254,12 @@ local function move(run: Run, dt: number)
 end
 
 -- The closest living target inside the view cone with nothing between it and the creature's eyes.
--- Walls, cover and glass all block the ray; other characters do not.
+-- Walls and cover block the ray; the targets' characters and the caller's see-through parts do not.
 local function see(run: Run): { targetId: number, position: Vector3, distance: number }?
 	local feet = floorPosition(run)
 	local eye = feet + Vector3.new(0, Config.EyeHeight, 0)
 	local targets = run.targets()
-	local characters: { Instance } = {}
+	local characters: { Instance } = table.clone(run.seeThrough)
 	for _, target in targets do
 		table.insert(characters, target.character)
 	end
@@ -341,6 +343,9 @@ local function decide(run: Run, now: number)
 	local attack = result.attack
 	if attack then
 		task.spawn(run.onAttack, attack.targetId, attack.hit) -- the effect must not be able to stall the tick
+		if current ~= run then
+			return -- the effect ended the expedition, and the creature with it
+		end
 	end
 
 	if result.reason then
@@ -422,6 +427,7 @@ function MonsterService.start(options: StartOptions)
 		onAttack = options.onAttack,
 		cue = options.cue,
 		sightParams = sightParams,
+		seeThrough = options.seeThrough or {},
 		seeing = false,
 		facing = Vector3.new(0, 0, -1),
 		sinceTick = 0,

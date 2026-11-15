@@ -27,6 +27,14 @@ local function requireModule(parent: Instance, name: string): any
 	return require(module :: ModuleScript)
 end
 
+local function requireChild(parent: Instance, name: string): Instance
+	local child = parent:FindFirstChild(name)
+	if not child then
+		fail(`{parent:GetFullName()}.{name} is missing; check the Rojo sync`)
+	end
+	return child :: Instance
+end
+
 -- Step 1: configuration and type modules.
 local function loadSharedModules(): any
 	local Shared = requireModule(ReplicatedStorage, "Shared")
@@ -94,15 +102,35 @@ print(
 	`{LOG_PREFIX} [3/3] GameStateService (state {GameStateService.getState()}), MapService and MatchService initialized`
 )
 
--- Development only: El Eco exists nowhere by default. A local Studio copy that sets the Workspace attribute
--- "EchoTestRoom" gets the isolated enclosure of Dev/EchoTestRoom; a published server never does.
-if RunService:IsStudio() and Workspace:GetAttribute("EchoTestRoom") == true then
-	local devFolder = script:FindFirstChild("Dev")
-	if not devFolder then
-		fail(`{script:GetFullName()}.Dev is missing; check the Rojo sync`)
+-- Candidate points are checked against the built map in the background; a run only uses the ones that pass.
+task.spawn(function()
+	local checked, problems = MapService.checkCandidates()
+	if #problems == 0 then
+		print(`{LOG_PREFIX} Map check: {checked}/{checked} candidate points are clear and reachable`)
+	else
+		warn(
+			`{LOG_PREFIX} Map check: {#problems} of {checked} candidate points are unusable: {table.concat(
+				problems,
+				", "
+			)}`
+		)
 	end
-	requireModule(devFolder :: Instance, "EchoTestRoom").start()
+end)
+
+-- El Eco exists nowhere by default. There is one creature, so the two switches below exclude each other.
+-- Development: a local Studio copy that sets the Workspace attribute "EchoTestRoom" gets the isolated enclosure of
+-- Dev/EchoTestRoom; a published server never does.
+-- Complejo Vesper: EchoConfig.Vesper.Enabled, or the Workspace attribute "EchoVesper" on a local Studio copy,
+-- makes El Eco part of every expedition.
+local EchoConfig = requireModule(requireChild(script, "Config"), "EchoConfig")
+if RunService:IsStudio() and Workspace:GetAttribute("EchoTestRoom") == true then
+	requireModule(requireChild(script, "Dev"), "EchoTestRoom").start()
 	print(`{LOG_PREFIX} Dev: El Eco test enclosure started`)
+elseif EchoConfig.Vesper.Enabled or (RunService:IsStudio() and Workspace:GetAttribute("EchoVesper") == true) then
+	requireModule(servicesFolder :: Instance, "EchoPresenceService").init(
+		ReplicatedStorage:FindFirstChild(Shared.RemoteContracts.FolderName) :: Folder
+	)
+	print(`{LOG_PREFIX} El Eco is enabled for Complejo Vesper expeditions`)
 end
 
 print(`{LOG_PREFIX} Bootstrap complete in {math.round((os.clock() - startedAt) * 1000)} ms`)

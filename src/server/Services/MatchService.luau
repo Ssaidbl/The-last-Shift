@@ -8,14 +8,18 @@
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = require(ReplicatedStorage.Shared)
 local ExpeditionTypes = require(ReplicatedStorage.Shared.Types.ExpeditionTypes)
 local RemoteRequests = require(ReplicatedStorage.Shared.Types.RemoteRequests)
+local ExpeditionPlan = require(script.Parent.Parent.Logic.ExpeditionPlan)
 local MatchRules = require(script.Parent.Parent.Logic.MatchRules)
+local EchoPresenceService = require(script.Parent.EchoPresenceService)
 local GameStateService = require(script.Parent.GameStateService)
 local MapService = require(script.Parent.MapService)
+local MonsterService = require(script.Parent.MonsterService)
 local ObjectiveService = require(script.Parent.ObjectiveService)
 
 type ExpeditionPhase = ExpeditionTypes.ExpeditionPhase
@@ -37,16 +41,19 @@ type Member = {
 	name: string,
 	status: RemoteRequests.MemberStatus,
 	placed: boolean,
+	fall: MatchRules.Fall?, -- set while downed; identifies that fall, so a late rescue or timer cannot act on another
 }
 
 type Run = {
 	runId: string,
 	requestedByUserId: number,
+	plan: ExpeditionPlan.Plan, -- the run's layout, decided before BRIEFING so a run that cannot be laid out never starts
 	members: { Member }, -- fixed when INSERTION starts; empty during BRIEFING
 	phaseEndsAt: number?,
 	activeStartedAt: number?,
 	activeEndedAt: number?,
 	extractionReady: { [Player]: boolean },
+	recoveriesLeft: number, -- automatic recoveries of a solo expedition (GameConfig.SoloAutoRecoveries)
 	finalObjectives: { RemoteRequests.ObjectiveStatus }?,
 	outcome: RemoteRequests.Outcome?,
 	outcomeReason: RemoteRequests.OutcomeReason?,
@@ -55,6 +62,7 @@ type Run = {
 local run: Run? = nil
 local lastStartRequestAt: { [Player]: number } = {}
 local lastSnapshotRequestAt: { [Player]: number } = {}
+local lastPlanSignature: string? = nil -- so the next expedition does not repeat this one's layout
 local missionStateChanged: RemoteEvent? = nil
 local interactionFeedback: RemoteEvent? = nil
 
@@ -151,13 +159,27 @@ local function pivotTo(player: Player, cframe: CFrame)
 	end
 end
 
-local function hasActiveMember(current: Run): boolean
-	for _, member in current.members do
-		if member.status == "active" then
-			return true
-		end
+local function rescueId(member: Member): string
+	return `rescue_{member.userId}`
+end
+
+-- Ends a fall, whatever comes next: the rescue prompt goes away and the character can move again.
+local function releaseDowned(member: Member)
+	member.fall = nil
+	ObjectiveService.removeInteraction(rescueId(member))
+	local character = member.player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if root and root:IsA("BasePart") then
+		root.Anchored = false
 	end
-	return false
+end
+
+-- A downed member nobody can help any more sits out the rest of the run, in the lobby.
+local function incapacitateDowned(current: Run, member: Member)
+	releaseDowned(member)
+	member.status = "incapacitated"
+	pivotTo(member.player, MapService.getLobbyCFrame(table.find(current.members, member) :: number))
+	print(`{LOG_PREFIX} {member.name} is incapacitated`)
 end
 
 local function extractedCount(current: Run): number
@@ -177,6 +199,12 @@ local function goResults()
 	local current = assert(run, "no run")
 	current.activeEndedAt = current.activeEndedAt or os.clock()
 	current.finalObjectives = ObjectiveService.getStatus()
+	EchoPresenceService.stop()
+	for _, member in current.members do
+		if member.status == "downed" then
+			incapacitateDowned(current, member) -- the run closed before anybody reached them
+		end
+	end
 	ObjectiveService.stop()
 	MapService.setExitOpen(false)
 	for index, member in current.members do
@@ -205,12 +233,28 @@ local function finishExtraction()
 end
 
 -- Ends the run early when nobody is left to play: FAILED during ACTIVE, outcome resolution during EXTRACTION.
+-- A downed member keeps it alive only while somebody active could rescue them, or they will get up by themselves.
 local function checkParty()
 	local current = run
-	if not current or hasActiveMember(current) then
+	if not current then
+		return
+	end
+	local statuses: { string } = {}
+	for _, member in current.members do
+		table.insert(statuses, member.status)
+	end
+	if MatchRules.partyCanContinue(statuses, current.recoveriesLeft) then
 		return
 	end
 	local phase = GameStateService.getState()
+	if phase ~= "ACTIVE" and phase ~= "EXTRACTION" then
+		return
+	end
+	for _, member in current.members do
+		if member.status == "downed" then
+			incapacitateDowned(current, member) -- no rescue is possible: out now, not when their time ends
+		end
+	end
 	if phase == "ACTIVE" then
 		local anyConnected = false
 		for _, member in current.members do
@@ -230,6 +274,105 @@ local function extract(member: Member, index: number)
 	pivotTo(member.player, MapService.getLobbyCFrame(index))
 	print(`{LOG_PREFIX} {member.name} extracted`)
 	broadcast()
+end
+
+-- An attack of El Eco landed on this member: downed for DownedSeconds, unless a teammate rescues them first.
+local function onEchoHit(userId: number)
+	local current = run
+	local phase = GameStateService.getState()
+	if not current or (phase ~= "ACTIVE" and phase ~= "EXTRACTION") then
+		return
+	end
+	local hitPlayer = Players:GetPlayerByUserId(userId)
+	local member = hitPlayer and findMember(hitPlayer)
+	if not member or member.status ~= "active" then
+		return
+	end
+	local character = member.player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not (root and root:IsA("BasePart")) then
+		return
+	end
+
+	local fall: MatchRules.Fall = { downedAt = os.clock() }
+	member.status = "downed"
+	member.fall = fall
+	ObjectiveService.releasePlayer(member.player) -- what they carried goes back to its spot
+	root.Anchored = true -- cannot move; the server owns an anchored part, so the client cannot either
+	print(`{LOG_PREFIX} {member.name} is downed`)
+
+	-- Every outcome checks that this is still the same fall of the same run, so each one resolves exactly once.
+	local function stillDown(): boolean
+		return run == current and member.status == "downed" and member.fall == fall
+	end
+	-- The rescue request and the timer both end the fall here (GDD section 4, "Incapacitación y rescate").
+	-- MatchRules.resolveFall decides with the server clock, so a request that arrives at the 20 s limit or later
+	-- expires the fall even when the timer has not run yet, and whichever comes second finds it resolved.
+	-- Never yields. Returns what this call decided, or nil when the fall was over already.
+	local function resolve(cause: "rescue" | "timer"): MatchRules.FallOutcome?
+		if not stillDown() then
+			return nil
+		end
+		local outcome = MatchRules.resolveFall(
+			fall,
+			cause,
+			os.clock(),
+			Config.DownedSeconds,
+			#current.members,
+			current.recoveriesLeft
+		)
+		if outcome == "rescued" then
+			releaseDowned(member)
+			member.status = "active"
+		elseif outcome == "recover" then
+			current.recoveriesLeft -= 1
+			releaseDowned(member)
+			member.status = "active"
+			print(`{LOG_PREFIX} {member.name} recovered alone ({current.recoveriesLeft} recoveries left)`)
+		elseif outcome == "incapacitated" then
+			incapacitateDowned(current, member)
+		end
+		return outcome
+	end
+	if #current.members > 1 then
+		ObjectiveService.addInteraction({
+			id = rescueId(member),
+			actionId = "rescue",
+			actionText = "Levantar",
+			objectText = member.name,
+			position = root.Position + Vector3.new(0, 3, 0),
+			holdSeconds = Config.RescueHoldSeconds,
+			doneMessage = `Has levantado a {member.name}.`,
+			-- By now the request checks confirmed the rescuer: an active member, alive, close, with line of sight,
+			-- after an uninterrupted hold.
+			handler = function(rescuer: Player): string?
+				if not stillDown() then
+					return "Ya no hace falta."
+				end
+				if rescuer == member.player then
+					return "No puedes levantarte por tu cuenta."
+				end
+				local outcome = resolve("rescue")
+				if outcome == "rescued" then
+					print(`{LOG_PREFIX} {member.name} was rescued by {rescuer.DisplayName}`)
+					broadcast()
+					return nil
+				end
+				-- The 20 s were over when the request was resolved: the fall expired instead.
+				broadcast()
+				checkParty()
+				return "Demasiado tarde: ya no se le puede levantar."
+			end,
+		})
+	end
+	broadcast()
+	task.delay(Config.DownedSeconds, function()
+		if resolve("timer") then
+			broadcast()
+			checkParty()
+		end
+	end)
+	checkParty()
 end
 
 local function beginExtraction()
@@ -272,11 +415,14 @@ local function beginActive()
 			member.status = "incapacitated" -- never spawned in time
 		end
 	end
-	ObjectiveService.start(Random.new(), {
+	local plan = current.plan
+	ObjectiveService.start(plan, {
 		canInteract = function(player: Player): boolean
 			local member = findMember(player)
+			local phase = GameStateService.getState()
+			-- EXTRACTION stays open for rescues; every objective is complete by then.
 			return run == current
-				and GameStateService.getState() == "ACTIVE"
+				and (phase == "ACTIVE" or phase == "EXTRACTION")
 				and member ~= nil
 				and member.status == "active"
 		end,
@@ -295,10 +441,27 @@ local function beginActive()
 				beginExtraction()
 			end
 		end,
+		onObjectiveAction = EchoPresenceService.objectiveNoise,
 	})
 	current.activeStartedAt = os.clock()
 	setPhase("ACTIVE", Config.ActiveSeconds)
-	print(`{LOG_PREFIX} Objectives: {table.concat(ObjectiveService.getSelected(), ", ")}`)
+	print(`{LOG_PREFIX} Objectives: {table.concat(ObjectiveService.getSelected(), ", ")} (seed {plan.seed})`)
+	-- Does nothing unless the bootstrap enabled El Eco. Only active members can be seen or hit.
+	EchoPresenceService.begin(current.runId, Random.new(plan.seed), {
+		targets = function(): { MonsterService.Target }
+			local targets: { MonsterService.Target } = {}
+			if run == current then
+				for _, member in current.members do
+					local character = member.player.Character
+					if member.status == "active" and character then
+						table.insert(targets, { id = member.userId, character = character })
+					end
+				end
+			end
+			return targets
+		end,
+		onHit = onEchoHit,
+	})
 	schedule(Config.ActiveSeconds, "ACTIVE", function()
 		fail("time")
 	end)
@@ -351,6 +514,7 @@ end
 
 function cleanup()
 	local current = assert(run, "no run")
+	EchoPresenceService.stop()
 	ObjectiveService.stop()
 	MapService.setExitOpen(false)
 	run = nil
@@ -363,11 +527,14 @@ end
 local function onMemberDown(player: Player, status: RemoteRequests.MemberStatus)
 	local member = findMember(player)
 	local phase = GameStateService.getState()
-	if not member or member.status ~= "active" then
+	if not member or (member.status ~= "active" and member.status ~= "downed") then
 		return
 	end
 	if phase ~= "INSERTION" and phase ~= "ACTIVE" and phase ~= "EXTRACTION" then
 		return
+	end
+	if member.status == "downed" then
+		releaseDowned(member) -- died or left while downed: that fall is over
 	end
 	member.status = status
 	ObjectiveService.releasePlayer(player)
@@ -450,11 +617,47 @@ local function onRequestStart(player: Player, ...: unknown)
 		return
 	end
 
+	-- One seed decides the whole layout of the run. A local Studio copy may fix it to reproduce a run.
+	-- The layout only uses candidates the map check approved. Without enough of them for a whole run (the check
+	-- is still running, it failed, or the map is broken) no expedition starts: the request is refused here.
+	local devSeed = if RunService:IsStudio() then Workspace:GetAttribute("ExpeditionSeed") else nil
+	local seed = if type(devSeed) == "number" then devSeed else Random.new():NextInteger(1, 2 ^ 31 - 1)
+	local plan, problem = ExpeditionPlan.build(seed, {
+		objectiveIds = Shared.Objectives.Ids,
+		perRun = Config.ObjectivesPerRun,
+		candidates = {
+			Fuse = MapService.getPoints("Fuse"),
+			Panel = MapService.getPoints("Panel"),
+			Tape = MapService.getPoints("Tape"),
+			Sample = MapService.getPoints("Sample"),
+		},
+		sensorCount = #MapService.getPoints("Sensor"),
+		areaOf = MapService.getArea,
+		usable = MapService.isUsable,
+		previous = lastPlanSignature,
+	})
+	if not plan then
+		local cause = if MapService.isCheckFinished()
+			then "the map has too few valid candidates"
+			else "map check pending"
+		warn(`{LOG_PREFIX} RequestStartExpedition refused for user {player.UserId}: {cause}: {problem}`)
+		notify(
+			player,
+			if MapService.isCheckFinished()
+				then "La instalación no está disponible para una expedición."
+				else "La instalación se está preparando. Inténtalo en unos segundos."
+		)
+		return
+	end
+	lastPlanSignature = plan.signature
+
 	run = {
 		runId = HttpService:GenerateGUID(false),
 		requestedByUserId = player.UserId,
+		plan = plan,
 		members = {},
 		extractionReady = {},
+		recoveriesLeft = Config.SoloAutoRecoveries,
 	}
 	setPhase("BRIEFING", Config.BriefingSeconds)
 	schedule(Config.BriefingSeconds, "BRIEFING", beginInsertion)
