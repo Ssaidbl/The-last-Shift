@@ -74,12 +74,12 @@ Resultado esperado: `Built project to build.rbxlx`, `stylua --check` sin salida 
    ```text
    [THE_LAST_SHIFT][SERVER] Bootstrap started
    [THE_LAST_SHIFT][SERVER] [1/3] Shared modules loaded (party size 1-5)
-   [THE_LAST_SHIFT][SERVER] [2/3] Verified 9 RemoteEvents in ReplicatedStorage.Remotes
+   [THE_LAST_SHIFT][SERVER] [2/3] Verified 10 RemoteEvents in ReplicatedStorage.Remotes
    [THE_LAST_SHIFT][SERVER] [3/3] GameStateService (state WAITING), MapService and MatchService initialized
    [THE_LAST_SHIFT][SERVER] Bootstrap complete in N ms
    [THE_LAST_SHIFT][CLIENT] Bootstrap started
    [THE_LAST_SHIFT][CLIENT] [1/3] Shared modules loaded
-   [THE_LAST_SHIFT][CLIENT] [2/3] Verified 9 RemoteEvents in ReplicatedStorage.Remotes
+   [THE_LAST_SHIFT][CLIENT] [2/3] Verified 10 RemoteEvents in ReplicatedStorage.Remotes
    [THE_LAST_SHIFT][CLIENT] [3/3] HudController, InteractionController and EchoCueController initialized
    [THE_LAST_SHIFT][CLIENT] Bootstrap complete in N ms
    ```
