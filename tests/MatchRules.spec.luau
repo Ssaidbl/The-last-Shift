@@ -198,7 +198,14 @@ for _, direction in { Shared.RemoteContracts.ClientToServer, Shared.RemoteContra
 	end
 end
 check("remote names are unique across directions", remotesAreUnique)
-check("nine remotes are declared", #Shared.RemoteContracts.ClientToServer + #Shared.RemoteContracts.ServerToClient == 9)
+check("ten remotes are declared", #Shared.RemoteContracts.ClientToServer + #Shared.RemoteContracts.ServerToClient == 10)
+local sprintRemote = Remotes:FindFirstChild("RequestSprint")
+check("RequestSprint remote is declared", sprintRemote ~= nil and sprintRemote:IsA("RemoteEvent"))
+check(
+	"RequestSprint is client-to-server only",
+	table.find(Shared.RemoteContracts.ClientToServer, "RequestSprint") ~= nil
+		and table.find(Shared.RemoteContracts.ServerToClient, "RequestSprint") == nil
+)
 local points = Layout.Points
 check("two fuse spots available", #points.Fuse >= 2)
 check("two panel spots available", #points.Panel >= 2)

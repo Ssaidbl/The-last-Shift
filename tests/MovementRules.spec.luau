@@ -77,6 +77,70 @@ check(
 )
 check("a multiplier of 0 is accepted", pcall(MovementRules.set, {}, "x", 0))
 
+-- Sprint and stamina (GDD section 5, "Movimiento, sprint y conductos").
+local Config = Shared.GameConfig
+local SPRINT = Config.SprintSpeedMultiplier
+local sprintModifiers: { [string]: number } = {}
+MovementRules.set(sprintModifiers, "sprint", SPRINT)
+check("sprinting is faster than walking", MovementRules.speed(BASE, sprintModifiers) > BASE)
+MovementRules.set(sprintModifiers, "carry", CARRY)
+check(
+	"the carrier sprints with the same 30 % penalty",
+	near(MovementRules.speed(BASE, sprintModifiers), BASE * SPRINT * CARRY)
+)
+check("a carrier who sprints is faster than a carrier who walks", BASE * SPRINT * CARRY > BASE * CARRY)
+MovementRules.set(sprintModifiers, "downed", 0)
+check("a downed sprinter does not move", MovementRules.speed(BASE, sprintModifiers) == 0)
+
+local TICK = 0.1
+local function run(stamina: any, seconds: number, wants: boolean, moving: boolean): number
+	local sprintedFor = 0
+	for _ = 1, math.round(seconds / TICK) do
+		if MovementRules.stepStamina(stamina, wants, moving, TICK, Config) then
+			sprintedFor += TICK
+		end
+	end
+	return sprintedFor
+end
+local stamina = MovementRules.newStamina(Config)
+check("stamina starts full", stamina.value == Config.StaminaMax and not stamina.exhausted)
+check("standing still while asking to sprint does not sprint", run(stamina, 2, true, false) == 0)
+check("and does not drain", stamina.value == Config.StaminaMax)
+check("moving without asking does not sprint", run(stamina, 2, false, true) == 0)
+
+local fullSprint = Config.StaminaMax / Config.StaminaDrainPerSecond
+local sprinted = run(stamina, fullSprint, true, true)
+check("a full bar gives the configured seconds of sprint", near(sprinted, fullSprint))
+check("running dry exhausts", stamina.exhausted and stamina.value == 0)
+check("an exhausted player who keeps asking does not sprint", run(stamina, 0.9, true, true) == 0)
+stamina = MovementRules.newStamina(Config)
+check(
+	"asking for longer than the bar lasts gives no extra sprint before the threshold is back",
+	near(run(stamina, fullSprint + 3, true, true), fullSprint)
+)
+
+-- Regeneration: nothing during the rest delay, then up to the resume threshold before sprinting again.
+stamina = MovementRules.newStamina(Config)
+run(stamina, fullSprint, true, true)
+run(stamina, Config.StaminaRegenDelaySeconds - TICK, false, false)
+check("nothing comes back during the rest delay", stamina.value == 0)
+local toThreshold = Config.StaminaResumeThreshold / Config.StaminaRegenPerSecond
+run(stamina, toThreshold - 2 * TICK, false, false)
+check("still exhausted just below the resume threshold", stamina.exhausted)
+run(stamina, 4 * TICK, false, false)
+check("no longer exhausted once the threshold is back", not stamina.exhausted)
+check("and can sprint again", run(stamina, 0.5, true, true) > 0)
+stamina = MovementRules.newStamina(Config)
+run(stamina, 1, true, true)
+run(stamina, 60, false, false)
+check("stamina never exceeds its maximum", stamina.value == Config.StaminaMax)
+
+-- Asking for sprint while exhausted, still moving, lets the stamina come back: walking is rest.
+stamina = MovementRules.newStamina(Config)
+run(stamina, fullSprint, true, true)
+run(stamina, Config.StaminaRegenDelaySeconds + toThreshold + 1, true, true)
+check("holding sprint while exhausted does not block the recovery forever", stamina.value > 0)
+
 local result = if #failures == 0
 	then `PASS ({checks} checks)`
 	else `FAIL ({#failures}/{checks}): {table.concat(failures, "; ")}`

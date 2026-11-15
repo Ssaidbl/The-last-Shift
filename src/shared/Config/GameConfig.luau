@@ -19,6 +19,17 @@ return table.freeze({
 	-- Movement. MovementService is the only writer of Humanoid.WalkSpeed; this is its base speed.
 	WalkSpeed = 16,
 
+	-- Sprint and stamina (GDD section 5, "Movimiento, sprint y conductos"). The server authorizes the sprint and owns
+	-- the stamina; the client reads these to predict and to draw the bar. Provisional values, to tune by playtest.
+	SprintSpeedMultiplier = 1.375, -- 22 studs/s from the base 16; El Eco chases at 17
+	StaminaMax = 100,
+	StaminaDrainPerSecond = 20, -- 5 s of continuous sprint
+	StaminaRegenPerSecond = 12.5, -- 8 s from empty to full
+	StaminaRegenDelaySeconds = 1, -- rest this long before it starts coming back
+	StaminaResumeThreshold = 30, -- after running dry, no sprint until this much is back
+	SprintRequestIntervalSeconds = 0.05,
+	MovementTickSeconds = 0.1,
+
 	-- Requests and interactions.
 	StartRequestIntervalSeconds = 2,
 	InteractionMaxDistance = 10,

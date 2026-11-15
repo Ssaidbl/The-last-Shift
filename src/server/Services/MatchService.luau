@@ -694,6 +694,17 @@ local MatchService = {}
 -- Connects the start request and player lifecycle. Call once from the bootstrap after the map is built.
 function MatchService.init(remotesFolder: Folder)
 	assert(missionStateChanged == nil, "MatchService.init called twice")
+	-- Only an active member of a running expedition may sprint; a sprint footstep is a noise El Eco can hear.
+	MovementService.setPolicy({
+		canSprint = function(player: Player): boolean
+			local member = findMember(player)
+			local phase = GameStateService.getState()
+			return member ~= nil and member.status == "active" and (phase == "ACTIVE" or phase == "EXTRACTION")
+		end,
+		onSprintStep = function(_player: Player, position: Vector3)
+			EchoPresenceService.sprintStep(position)
+		end,
+	})
 	missionStateChanged = Shared.getRemoteEvent(remotesFolder, "MissionStateChanged")
 	interactionFeedback = Shared.getRemoteEvent(remotesFolder, "InteractionFeedback")
 	Shared.getRemoteEvent(remotesFolder, "RequestStartExpedition").OnServerEvent:Connect(onRequestStart)

@@ -46,6 +46,8 @@ return table.freeze({
 		SensorAlign = table.freeze({ radius = 45, client = false }),
 		SampleDeposit = table.freeze({ radius = 45, client = false }),
 		LeverPull = table.freeze({ radius = 70, client = false }),
+		-- A sprint footstep, derived by the server from the movement it observes. Walking makes no noise.
+		SprintStep = table.freeze({ radius = 40, client = false }),
 	}),
 	-- Which noise an accepted objective action makes, by RequestInteract action id. An action missing here is silent.
 	ObjectiveNoise = table.freeze({
@@ -57,6 +59,10 @@ return table.freeze({
 		pull = "LeverPull",
 	}),
 	NoiseRequestIntervalSeconds = 1,
+	-- Sprint footsteps: at most one every SprintStepSeconds per player, and only while the server sees the character
+	-- cover at least this fraction of the speed it authorized.
+	SprintStepSeconds = 0.4,
+	SprintStepMinSpeedFraction = 0.6,
 	NoiseQueueLimit = 16,
 
 	-- Cues reach only the players this close to the creature.
