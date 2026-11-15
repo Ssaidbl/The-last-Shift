@@ -245,6 +245,23 @@ Plan and test results: [`docs/playtests/SPRINT_3_VESPER.md`](../playtests/SPRINT
 
 `EchoConfig.Vesper` (`SpawnMinDistance` 100, `SpawnRetrySeconds` 5, `SpawnMaxAttempts` 6) and the reach of each objective noise (30 to 70 studs). `SpawnDelaySeconds` 20, `GameConfig.DownedSeconds` 20, `RescueHoldSeconds` 3 and `SoloAutoRecoveries` 1 are the approved numbers.
 
+## Survival sprint — sprint, El Eco and ducts (branch `feature/survival-sprint-echo-vents`)
+
+Audit and plan: [`PLAN_SUPERVIVENCIA.md`](PLAN_SUPERVIVENCIA.md). The GDD was updated first (section 5, "Movimiento, sprint y conductos"). El Eco stays off by default.
+
+### Approved by the user (15 November 2026)
+
+- **Scope:** sprint with stamina, sprint footsteps as noise, ducts with a crawling posture, a review of how El Eco perceives, chases and searches, and its evidence-based behaviour at duct mouths. This widens "only objective actions make noise" from the second delivery of Sprint 3: sprint footsteps now do too.
+- **Ducts are entered through a prompt** on the grille, using the existing `RequestInteract` contract; the posture is automatic. The player then walks the duct physically and can turn back.
+- **The sample carrier may sprint.** The 30 % penalty applies to walking and to sprinting alike.
+- **El Eco may hit a player at a duct mouth**, entering or leaving, when it perceives them and they are within reach. Physical protection applies only once the player is inside. No damage through walls.
+- **Presentation is part of the scope:** a distinct running animation, footstep and effort sounds and moderate effects, with their source recorded and a fallback. Inside ducts, a lowered camera with the legs through the floor is not an acceptable result: the collision profile must be real and the posture must look credible.
+- **The cause of the character death in the user's playtest stays unknown.** The mechanism is isolated (a character death, not an attack) and does not block the work.
+
+### Implementation choices (not design decisions)
+
+- **One owner of `Humanoid.WalkSpeed`:** `Server.Services.MovementService`. Other services name what applies to a player (`carry`, `downed`, later `sprint` and `duct`) and the speed is the base speed (`GameConfig.WalkSpeed`) times those modifiers (`Server.Logic.MovementRules`). Nothing saves a speed to restore it, so a fall while carrying, a rescue, a death or the end of a run can never bring back a stale value. A new character always starts clean. The downed state still anchors the root part as well: that is the server's guarantee against a client that ignores its speed.
+
 ## Change-control rule
 
 Update this decision log and the GDD before changing architecture or implementation. Codex must not treat deferred ideas as approved requirements.

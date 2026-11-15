@@ -124,12 +124,25 @@ Detectar → perseguir → ganar distancia con sprint → cruzar un conducto →
 4. El Eco acumula exposición con gracia, usa varios rayos y cambia cómo busca y cómo trata una persecución sin ruta.
 5. Evidencia de entrada en conductos y memoria por boca.
 
-## 3. Decisiones que quedan abiertas
+## 3. Decisiones
 
-No bloquean los hitos 1 a 3; hacen falta antes del 4 y el 5.
+Aprobadas por el usuario el 15 de noviembre de 2026, ya en el GDD (sección 5) y en `DECISIONS.md`:
 
-1. **¿Se puede golpear a un jugador que está dentro de un conducto desde la boca?** Propuesta: no; el riesgo es que El Eco espere o busque en las bocas.
-2. **¿Postura automática o tecla de agacharse?** Propuesta: automática y solo en conductos, sin sigilo agachado en el resto del mapa.
-3. **¿Quien lleva la muestra puede correr?** Propuesta: no.
-4. **¿Qué mató al personaje en tu playtest?** (H8).
-5. **¿Hay animaciones o sonidos propios** para carrera, respiración y gateo? Si no, se usan los de serie de Roblox y lo demás queda como arte pendiente.
+1. **Entrada a conductos:** con un botón sobre la rejilla, por `RequestInteract`, y postura automática. Después se recorre a pie y se puede retroceder.
+2. **Muestra y sprint:** el portador puede correr; la penalización del 30 % vale para caminar y para correr.
+3. **El Eco en las bocas:** puede golpear a quien está entrando o saliendo si lo percibe y lo tiene a su alcance; dentro hay protección física. Sin daño a través de paredes.
+4. **Presentación:** animación de carrera diferenciada, pasos y esfuerzo, efectos moderados, con procedencia y alternativa. En conductos no vale una cámara baja con las piernas atravesando el suelo: perfil de colisión real y postura visible creíble.
+5. **La muerte del playtest original** queda como desconocida; el mecanismo está aislado y no bloquea.
+
+Cambios respecto al plan inicial: la postura deja de activarse sola al entrar en una zona y pasa a pedirse con el prompt de la rejilla; el portador de la muestra sí corre; y el hito 4 no se cierra con la postura provisional que este plan daba por aceptable.
+
+## 4. Estado de los hitos
+
+| Hito | Estado |
+|---|---|
+| 1. Un solo responsable del movimiento | Hecho; ver el registro de pruebas |
+| 2. Sprint y stamina | Pendiente |
+| 3. El Eco: percepción y persecución | Pendiente |
+| 4. Conductos y pasos estrechos | Pendiente |
+| 5. El Eco y los conductos | Pendiente |
+| 6. Criterio integral y medición | Pendiente |
