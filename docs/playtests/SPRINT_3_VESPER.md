@@ -131,6 +131,11 @@ Sin el atributo `EchoVesper`, tiempos por defecto, semilla 10.
 | Sin avisos | 0 `MonsterCue` en los dos clientes; etiqueta de avisos oculta |
 | Sin errores del juego | La Salida del servidor solo muestra el arranque, `Map check: 28/28` y las fases de las dos expediciones |
 
+## Revisión independiente
+
+- **Intermedia (Codex, sobre el trabajo sin confirmar):** dos hallazgos, los dos corregidos antes de `eb44754`. El reparto volvía a usar candidatos rechazados cuando un grupo se quedaba corto, y la aparición leía las posiciones de los miembros antes de un cálculo de ruta que cede la ejecución. Sus regresiones están en `ExpeditionPlan.spec` y `EchoPlacement.spec`.
+- **Final, sobre `6b25496`, tras `git fetch origin`:** `codex review --base origin/main` no pudo leer el repositorio. El sandbox de Codex se ejecuta con otro usuario de Windows y git rechaza este worktree por propiedad dudosa; aceptarlo exige cambiar la configuración de git de ese usuario, que no se tocó. En su lugar se ejecutó `codex exec --sandbox read-only` con el diff contra `origin/main` en un archivo y el árbol de trabajo a la vista. Resultado: sin hallazgos de corrección en `src/` y `tests/`. Fue una revisión estática.
+
 ## Incidencias de las pruebas
 
 - **Latencia del arnés.** Entre dos llamadas mías al MCP pasaron de 20 s a varios minutos. El primer intento de rescate falló por eso: la tecla llegó 20 s tarde. Funcionó dejando la tecla ciclando en el cliente antes de provocar la caída.
