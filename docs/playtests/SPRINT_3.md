@@ -388,6 +388,6 @@ Los seis cambios están hechos y cada uno cumplió su criterio de salida en el r
 
 - Un playtest humano, en el recinto y en el ciclo base: todo se midió con scripts y con teclas inyectadas por el MCP.
 - El Eco con más de dos jugadores, y con jugadores que se muevan por su cuenta. Con dos clientes se comprobaron el cambio de objetivo observado, el alcance de los avisos, el aviso de ataque y el reinicio por expedición.
-- La integración en Complejo Vesper, que espera a la revisión de esta entrega y a las decisiones abiertas de [`DECISIONS.md`](../design/DECISIONS.md).
+- La integración en Complejo Vesper: es la segunda entrega, con su propio registro en [`SPRINT_3_VESPER.md`](SPRINT_3_VESPER.md).
 - Modelo, animación y sonido de la criatura; hoy es un bloque sin colisión.
 - La validación del ciclo básico en móvil, mando, red lenta y con jugadores reales. Una prueba parcial en iPhone XR llegó al briefing con 180 ms por dirección, sin certificar el ciclo completo.
