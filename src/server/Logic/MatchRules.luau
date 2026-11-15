@@ -6,6 +6,10 @@ local MatchRules = {}
 
 export type HoldState = { interactionId: string, at: number, endedAt: number? }
 
+-- One fall of a downed member. `outcome` is set by the first resolution and never changes afterwards.
+export type FallOutcome = "rescued" | "recover" | "incapacitated"
+export type Fall = { downedAt: number, outcome: FallOutcome? }
+
 -- Returns `count` distinct entries of `list` in random order. Errors if `list` is too short.
 function MatchRules.pick<T>(list: { T }, count: number, random: Random): { T }
 	assert(count <= #list, `cannot pick {count} of {#list}`)
@@ -56,6 +60,29 @@ end
 -- Only an expedition with a single member recovers by itself, while it has a recovery left.
 function MatchRules.downExpiry(partySize: number, recoveriesLeft: number): "recover" | "incapacitated"
 	return if partySize == 1 and recoveriesLeft > 0 then "recover" else "incapacitated"
+end
+
+-- Resolves a fall, once. `cause` is what asks: a rescue request that passed every other check, or the fall's own
+-- timer. Returns the outcome this call decided, or nil when the fall was already resolved; then nothing changes.
+-- The deadline is the server clock, not the timer: a rescue counts only strictly before downedAt + downedSeconds.
+-- At the deadline or later the fall has expired, whether its timer has already run or not, and a rescue request
+-- that arrives then resolves it as the expiry would.
+function MatchRules.resolveFall(
+	fall: Fall,
+	cause: "rescue" | "timer",
+	now: number,
+	downedSeconds: number,
+	partySize: number,
+	recoveriesLeft: number
+): FallOutcome?
+	if fall.outcome then
+		return nil
+	end
+	local outcome: FallOutcome = if cause == "rescue" and now - fall.downedAt < downedSeconds
+		then "rescued"
+		else MatchRules.downExpiry(partySize, recoveriesLeft)
+	fall.outcome = outcome
+	return outcome
 end
 
 -- True while the expedition can go on: somebody is active, or the downed members will get up by themselves.

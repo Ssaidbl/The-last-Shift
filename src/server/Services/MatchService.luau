@@ -41,7 +41,7 @@ type Member = {
 	name: string,
 	status: RemoteRequests.MemberStatus,
 	placed: boolean,
-	downedAt: number?, -- set while downed; identifies that fall, so a late rescue or timer cannot act on another
+	fall: MatchRules.Fall?, -- set while downed; identifies that fall, so a late rescue or timer cannot act on another
 }
 
 type Run = {
@@ -165,7 +165,7 @@ end
 
 -- Ends a fall, whatever comes next: the rescue prompt goes away and the character can move again.
 local function releaseDowned(member: Member)
-	member.downedAt = nil
+	member.fall = nil
 	ObjectiveService.removeInteraction(rescueId(member))
 	local character = member.player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -276,20 +276,6 @@ local function extract(member: Member, index: number)
 	broadcast()
 end
 
--- The downed time of `member` ran out with no rescue (GDD section 4, "Incapacitación y rescate").
-local function expireDown(current: Run, member: Member)
-	if MatchRules.downExpiry(#current.members, current.recoveriesLeft) == "recover" then
-		current.recoveriesLeft -= 1
-		releaseDowned(member)
-		member.status = "active"
-		print(`{LOG_PREFIX} {member.name} recovered alone ({current.recoveriesLeft} recoveries left)`)
-	else
-		incapacitateDowned(current, member)
-	end
-	broadcast()
-	checkParty()
-end
-
 -- An attack of El Eco landed on this member: downed for DownedSeconds, unless a teammate rescues them first.
 local function onEchoHit(userId: number)
 	local current = run
@@ -308,16 +294,45 @@ local function onEchoHit(userId: number)
 		return
 	end
 
-	local downedAt = os.clock()
+	local fall: MatchRules.Fall = { downedAt = os.clock() }
 	member.status = "downed"
-	member.downedAt = downedAt
+	member.fall = fall
 	ObjectiveService.releasePlayer(member.player) -- what they carried goes back to its spot
 	root.Anchored = true -- cannot move; the server owns an anchored part, so the client cannot either
 	print(`{LOG_PREFIX} {member.name} is downed`)
 
 	-- Every outcome checks that this is still the same fall of the same run, so each one resolves exactly once.
 	local function stillDown(): boolean
-		return run == current and member.status == "downed" and member.downedAt == downedAt
+		return run == current and member.status == "downed" and member.fall == fall
+	end
+	-- The rescue request and the timer both end the fall here (GDD section 4, "Incapacitación y rescate").
+	-- MatchRules.resolveFall decides with the server clock, so a request that arrives at the 20 s limit or later
+	-- expires the fall even when the timer has not run yet, and whichever comes second finds it resolved.
+	-- Never yields. Returns what this call decided, or nil when the fall was over already.
+	local function resolve(cause: "rescue" | "timer"): MatchRules.FallOutcome?
+		if not stillDown() then
+			return nil
+		end
+		local outcome = MatchRules.resolveFall(
+			fall,
+			cause,
+			os.clock(),
+			Config.DownedSeconds,
+			#current.members,
+			current.recoveriesLeft
+		)
+		if outcome == "rescued" then
+			releaseDowned(member)
+			member.status = "active"
+		elseif outcome == "recover" then
+			current.recoveriesLeft -= 1
+			releaseDowned(member)
+			member.status = "active"
+			print(`{LOG_PREFIX} {member.name} recovered alone ({current.recoveriesLeft} recoveries left)`)
+		elseif outcome == "incapacitated" then
+			incapacitateDowned(current, member)
+		end
+		return outcome
 	end
 	if #current.members > 1 then
 		ObjectiveService.addInteraction({
@@ -337,18 +352,24 @@ local function onEchoHit(userId: number)
 				if rescuer == member.player then
 					return "No puedes levantarte por tu cuenta."
 				end
-				releaseDowned(member)
-				member.status = "active"
-				print(`{LOG_PREFIX} {member.name} was rescued by {rescuer.DisplayName}`)
+				local outcome = resolve("rescue")
+				if outcome == "rescued" then
+					print(`{LOG_PREFIX} {member.name} was rescued by {rescuer.DisplayName}`)
+					broadcast()
+					return nil
+				end
+				-- The 20 s were over when the request was resolved: the fall expired instead.
 				broadcast()
-				return nil
+				checkParty()
+				return "Demasiado tarde: ya no se le puede levantar."
 			end,
 		})
 	end
 	broadcast()
 	task.delay(Config.DownedSeconds, function()
-		if stillDown() then
-			expireDown(current, member)
+		if resolve("timer") then
+			broadcast()
+			checkParty()
 		end
 	end)
 	checkParty()
