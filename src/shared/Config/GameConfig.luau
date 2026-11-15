@@ -16,6 +16,9 @@ return table.freeze({
 	ExtractionSeconds = 90, -- GDD section 4: extraction 1-2 min
 	ResultsSeconds = 30, -- GDD section 4: report 30-60 s
 
+	-- Movement. MovementService is the only writer of Humanoid.WalkSpeed; this is its base speed.
+	WalkSpeed = 16,
+
 	-- Requests and interactions.
 	StartRequestIntervalSeconds = 2,
 	InteractionMaxDistance = 10,

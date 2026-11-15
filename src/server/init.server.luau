@@ -96,6 +96,7 @@ end
 local GameStateService = requireModule(servicesFolder :: Instance, "GameStateService")
 local MapService = requireModule(servicesFolder :: Instance, "MapService")
 MapService.build()
+requireModule(servicesFolder :: Instance, "MovementService").init()
 local MatchService = requireModule(servicesFolder :: Instance, "MatchService")
 MatchService.init(ReplicatedStorage:FindFirstChild(Shared.RemoteContracts.FolderName) :: Folder)
 print(

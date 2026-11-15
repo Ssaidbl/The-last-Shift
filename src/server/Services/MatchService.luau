@@ -20,6 +20,7 @@ local EchoPresenceService = require(script.Parent.EchoPresenceService)
 local GameStateService = require(script.Parent.GameStateService)
 local MapService = require(script.Parent.MapService)
 local MonsterService = require(script.Parent.MonsterService)
+local MovementService = require(script.Parent.MovementService)
 local ObjectiveService = require(script.Parent.ObjectiveService)
 
 type ExpeditionPhase = ExpeditionTypes.ExpeditionPhase
@@ -166,6 +167,7 @@ end
 -- Ends a fall, whatever comes next: the rescue prompt goes away and the character can move again.
 local function releaseDowned(member: Member)
 	member.fall = nil
+	MovementService.setModifier(member.player, "downed", nil)
 	ObjectiveService.removeInteraction(rescueId(member))
 	local character = member.player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -298,7 +300,8 @@ local function onEchoHit(userId: number)
 	member.status = "downed"
 	member.fall = fall
 	ObjectiveService.releasePlayer(member.player) -- what they carried goes back to its spot
-	root.Anchored = true -- cannot move; the server owns an anchored part, so the client cannot either
+	MovementService.setModifier(member.player, "downed", 0)
+	root.Anchored = true -- the server's guarantee: it owns an anchored part, so no client can move it either
 	print(`{LOG_PREFIX} {member.name} is downed`)
 
 	-- Every outcome checks that this is still the same fall of the same run, so each one resolves exactly once.
@@ -516,6 +519,7 @@ function cleanup()
 	local current = assert(run, "no run")
 	EchoPresenceService.stop()
 	ObjectiveService.stop()
+	MovementService.reset()
 	MapService.setExitOpen(false)
 	run = nil
 	local ok, transitionError = GameStateService.transitionTo("WAITING")
