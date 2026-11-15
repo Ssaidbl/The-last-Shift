@@ -3,6 +3,7 @@
 -- Builds the Complejo Vesper graybox from Map/VesperLayout at server start and answers map queries.
 -- Server-only singleton. The geometry is code so it is versioned, regenerable and needs no manual Studio step.
 
+local PathfindingService = game:GetService("PathfindingService")
 local Workspace = game:GetService("Workspace")
 
 local Layout = require(script.Parent.Parent.Map.VesperLayout)
@@ -13,6 +14,12 @@ local GLASS_COLOR = Color3.fromRGB(140, 210, 230)
 local EXIT_COLOR = Color3.fromRGB(255, 170, 60)
 local MODEL_NAME = "VesperComplex"
 local EPSILON = 0.01
+-- Space a candidate point needs, as a box standing on the floor: El Eco's for its spawns, a prop's for the rest.
+-- shortcut: one box for every kind of prop (a panel is 3 studs wide); give each group its own size if a candidate
+-- ever sits closer than 1.5 studs to a wall.
+local CREATURE_CLEARANCE = Vector3.new(3, 6.5, 3)
+local PROP_CLEARANCE = Vector3.new(2, 2, 2)
+local CLEARANCE_AGENT = { AgentRadius = 2, AgentHeight = 7, AgentCanJump = false }
 
 -- A stretch of a room side, in studs along that side.
 type Span = { from: number, to: number }
@@ -21,6 +28,11 @@ local model: Model? = nil
 local propsFolder: Folder? = nil
 local exitPart: Part? = nil
 local exitGate: Part? = nil
+local glassPanes: { BasePart } = {}
+-- Candidate points that passed the check against the built map. Vector3 keys compare by value.
+-- A point is usable only once it is in here: unchecked and rejected candidates read the same, as not usable.
+local approved: { [Vector3]: boolean } = {}
+local checkFinished = false
 
 local function makePart(name: string, size: Vector3, cframe: CFrame, color: Color3, parent: Instance): Part
 	local part = Instance.new("Part")
@@ -135,6 +147,9 @@ local function buildRoom(room: Layout.Room, earlier: { Layout.Room }, parent: In
 					local pane = makePart(`Glass{side}`, size, CFrame.new(position), GLASS_COLOR, folder)
 					pane.Material = Enum.Material.Glass
 					pane.Transparency = 0.6
+					-- Marked so sight can pass through these panes and nothing else; they still block movement.
+					pane:SetAttribute("SeeThrough", true)
+					table.insert(glassPanes, pane)
 				else
 					makePart(`Wall{side}`, size, CFrame.new(position), WALL_COLOR, folder)
 				end
@@ -276,6 +291,91 @@ end
 
 function MapService.getPropsFolder(): Folder
 	return assert(propsFolder, "MapService.build was not called")
+end
+
+function MapService.getModel(): Model
+	local built = assert(model, "MapService.build was not called")
+	return built -- one value: assert also returns its message
+end
+
+-- The glass panes of the map: solid, but sight passes through them (GDD section 6).
+function MapService.getGlassPanes(): { BasePart }
+	return table.clone(glassPanes)
+end
+
+-- The part of the map a floor point belongs to: its GDD zone, the room name for a connector, or "Pasillo"
+-- outside every room. Used to spread what a run places.
+function MapService.getArea(point: Vector3): string
+	for _, room in Layout.Rooms do
+		local offset = Vector2.new(point.X, point.Z) - room.center
+		if math.abs(offset.X) <= room.size.X / 2 and math.abs(offset.Y) <= room.size.Y / 2 then
+			return if room.zone == "Conector" then room.name else room.zone
+		end
+	end
+	return "Pasillo"
+end
+
+-- True when nothing solid of the map or of a run stands in the space El Eco needs at a floor point, or in
+-- `size` when given.
+function MapService.isClear(point: Vector3, size: Vector3?): boolean
+	local clearance = size or CREATURE_CLEARANCE
+	local params = OverlapParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { MapService.getModel() }
+	local box = CFrame.new(point + Vector3.new(0, 0.5 + clearance.Y / 2, 0))
+	return #Workspace:GetPartBoundsInBox(box, clearance, params) == 0
+end
+
+-- Yields. True when an agent can walk from one floor point to another.
+function MapService.hasRoute(from: Vector3, to: Vector3): boolean
+	local path = PathfindingService:CreatePath(CLEARANCE_AGENT)
+	local ok = pcall(function()
+		path:ComputeAsync(from, to)
+	end)
+	return ok and path.Status == Enum.PathStatus.Success
+end
+
+-- Yields. Checks every candidate point of the layout against the built map, once: free space and a walking route
+-- from the entrance. Returns how many were checked and the ones that failed. Call it after build, in the background;
+-- until it ends no candidate is usable, so no expedition can be laid out.
+function MapService.checkCandidates(): (number, { string })
+	local entrance = Layout.InsertionPoints[1]
+	local groups: { [string]: { Vector3 } } = {
+		Fuse = Layout.Points.Fuse,
+		Panel = Layout.Points.Panel,
+		Tape = Layout.Points.Tape,
+		Sample = Layout.Points.Sample,
+		EchoSpawn = Layout.Echo.Spawns,
+	}
+	local checked, problems = 0, {}
+	for group, points in groups do
+		for index, point in points do
+			checked += 1
+			local size = if group == "EchoSpawn" then CREATURE_CLEARANCE else PROP_CLEARANCE
+			local reason = if not MapService.isClear(point, size)
+				then "occupied"
+				elseif not MapService.hasRoute(entrance, point) then "no route"
+				else nil
+			if reason then
+				table.insert(problems, `{group} {index} ({reason})`)
+			else
+				approved[point] = true
+			end
+		end
+	end
+	checkFinished = true
+	return checked, problems
+end
+
+-- True only for a candidate that checkCandidates found free and reachable. A candidate it rejected, has not
+-- reached yet or never looked at is not usable.
+function MapService.isUsable(point: Vector3): boolean
+	return approved[point] == true
+end
+
+-- False while checkCandidates is still running (or failed): "not usable" then means "not checked yet".
+function MapService.isCheckFinished(): boolean
+	return checkFinished
 end
 
 function MapService.getPoints(group: string): { Vector3 }

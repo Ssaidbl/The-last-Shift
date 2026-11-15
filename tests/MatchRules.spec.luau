@@ -77,6 +77,31 @@ check("one extraction is a success", outcome == "success" and reason == "extract
 outcome, reason = MatchRules.extractionOutcome(0)
 check("no extraction is a failure", outcome == "failure" and reason == "no_extraction")
 
+-- Downed members (GDD section 4, "Incapacitación y rescate").
+check("a solo member with a recovery left gets up alone", MatchRules.downExpiry(1, 1) == "recover")
+check("a solo member with no recovery left is out", MatchRules.downExpiry(1, 0) == "incapacitated")
+check("in a party nobody gets up alone", MatchRules.downExpiry(2, 1) == "incapacitated")
+check("an active member keeps the run going", MatchRules.partyCanContinue({ "downed", "active" }, 0))
+check("a solo downed member with a recovery left keeps it going", MatchRules.partyCanContinue({ "downed" }, 1))
+check("a solo downed member without one does not", not MatchRules.partyCanContinue({ "downed" }, 0))
+check(
+	"a party with everybody downed cannot continue, recovery or not",
+	not MatchRules.partyCanContinue({ "downed", "downed" }, 1)
+)
+check(
+	"a downed member whose teammates are all out cannot be rescued",
+	not MatchRules.partyCanContinue({ "downed", "disconnected", "incapacitated", "extracted" }, 1)
+)
+check("nobody left cannot continue", not MatchRules.partyCanContinue({ "incapacitated", "extracted" }, 1))
+check("a solo member who is out for good cannot continue", not MatchRules.partyCanContinue({ "incapacitated" }, 1))
+check("an empty party cannot continue", not MatchRules.partyCanContinue({}, 1))
+check(
+	"downed and rescue timings are configured",
+	Shared.GameConfig.DownedSeconds == 20
+		and Shared.GameConfig.RescueHoldSeconds == 3
+		and Shared.GameConfig.SoloAutoRecoveries == 1
+)
+
 -- Data consistency.
 check("five objectives defined", #ids == 5)
 check("objectives per run fits the list", Shared.GameConfig.ObjectivesPerRun <= #ids)

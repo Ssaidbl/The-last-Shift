@@ -25,4 +25,9 @@ return table.freeze({
 	SampleCarrierSpeedMultiplier = 0.7,
 	LeverWindowSeconds = 20,
 	ExtractionCheckSeconds = 0.25,
+
+	-- A hit from El Eco (GDD section 4, "Incapacitación y rescate"; approved by the user).
+	DownedSeconds = 20,
+	RescueHoldSeconds = 3,
+	SoloAutoRecoveries = 1, -- only in an expedition with a single member
 })

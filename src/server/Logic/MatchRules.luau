@@ -52,6 +52,26 @@ function MatchRules.leversComplete(activatedAt: { number? }, leverCount: number,
 	return newest - oldest <= window
 end
 
+-- GDD section 4, "Incapacitación y rescate": what the end of the downed time does to a member nobody rescued.
+-- Only an expedition with a single member recovers by itself, while it has a recovery left.
+function MatchRules.downExpiry(partySize: number, recoveriesLeft: number): "recover" | "incapacitated"
+	return if partySize == 1 and recoveriesLeft > 0 then "recover" else "incapacitated"
+end
+
+-- True while the expedition can go on: somebody is active, or the downed members will get up by themselves.
+-- With nobody active there is nobody to rescue, so a downed member who cannot recover alone is already out.
+function MatchRules.partyCanContinue(statuses: { string }, recoveriesLeft: number): boolean
+	local downed = 0
+	for _, status in statuses do
+		if status == "active" then
+			return true
+		elseif status == "downed" then
+			downed += 1
+		end
+	end
+	return downed > 0 and MatchRules.downExpiry(#statuses, recoveriesLeft) == "recover"
+end
+
 -- GDD section 4: victory when at least one player extracts.
 function MatchRules.extractionOutcome(extractedCount: number): ("success" | "failure", "extracted" | "no_extraction")
 	if extractedCount > 0 then

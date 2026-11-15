@@ -350,4 +350,54 @@ return table.freeze({
 			Vector3.new(-36, 0, -322),
 		},
 	},
+
+	-- El Eco (GDD section 6, "El Eco en Complejo Vesper"). Floor-level points, none in the briefing room or the
+	-- service access. tests/EchoPlacement.spec.luau checks the rules these must keep.
+	Echo = {
+		-- Where it may appear: inside a room, clear of its doors, never in a room that is the only way through.
+		Spawns = {
+			Vector3.new(-154, 0, -60), -- Archivo, west aisle
+			Vector3.new(-118, 0, -99), -- Archivo, south of the shelves
+			Vector3.new(-31, 0, -312), -- Cámara de contención
+			Vector3.new(12, 0, -263), -- observation gallery
+			Vector3.new(6, 0, -246), -- Laboratorio de observación
+			Vector3.new(-44, 0, -151), -- Vestíbulo de control
+			Vector3.new(112, 0, -113), -- Mantenimiento, central aisle
+			Vector3.new(156, 0, -143), -- Mantenimiento, south-east corner
+			Vector3.new(110, 0, -189), -- east service gallery
+			Vector3.new(76, 0, -282), -- east antechamber
+		},
+		-- Patrol circuits, one per ring; both close through the control lobby and the north rooms.
+		Circuits = {
+			{
+				name = "AnilloOeste",
+				nodes = {
+					Vector3.new(-66, 0, -85),
+					Vector3.new(-139, 0, -50),
+					Vector3.new(-127, 0, -100),
+					Vector3.new(-110, 0, -160),
+					Vector3.new(-92, 0, -239),
+					Vector3.new(0, 0, -246),
+					Vector3.new(-50, 0, -183),
+					Vector3.new(-45, 0, -135),
+					Vector3.new(-26, 0, -87),
+				},
+			},
+			{
+				name = "AnilloEste",
+				nodes = {
+					Vector3.new(10, 0, -85),
+					Vector3.new(110, 0, -113),
+					Vector3.new(146, 0, -144),
+					Vector3.new(140, 0, -189),
+					Vector3.new(75, 0, -190),
+					Vector3.new(76, 0, -262),
+					Vector3.new(12, 0, -294),
+					Vector3.new(46, 0, -242),
+					Vector3.new(22, 0, -183),
+					Vector3.new(13, 0, -130),
+				},
+			},
+		},
+	},
 })
