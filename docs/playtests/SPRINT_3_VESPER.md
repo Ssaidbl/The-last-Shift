@@ -11,7 +11,7 @@ Lleva El Eco del recinto de prueba ([`SPRINT_3.md`](SPRINT_3.md)) a las expedici
 | S3-09 | Presencia por expedición (`EchoPresenceService`), apagada por defecto | Aparece 20 s después de `ACTIVE`; un rig por expedición; desaparece al cerrar; con el interruptor apagado el ciclo base no cambia | Hecho |
 | S3-10 | Visión a través del cristal marcado | Ve a través de los tres paneles y de nada más; no los atraviesa | Hecho |
 | S3-11 | Ruido de las acciones de objetivo aceptadas | Una acción aceptada dentro del alcance lleva a `Investigate (noise)`; fuera del alcance no hay reacción | Hecho |
-| S3-12 | Caída de 20 s, rescate sostenido de 3 s y recuperación en solitario | El servidor valida el rescate; cada caída se resuelve una vez; sin rescate posible la expedición no queda retenida; no se pierden ni duplican objetos | Hecho, salvo el rescate con 5 clientes (ver «Pendiente») |
+| S3-12 | Caída de 20 s, rescate sostenido de 3 s y recuperación en solitario | El servidor valida el rescate; cada caída se resuelve una vez; sin rescate posible la expedición no queda retenida; no se pierden ni duplican objetos | Hecho |
 
 ## Cómo repetir las pruebas
 
@@ -111,6 +111,18 @@ Tres expediciones en el mismo servidor. Salida del servidor sin errores. Con sei
 | Último miembro activo cae durante la extracción | Player5 cayó sin nadie que pudiera rescatarlo: `RESULTS` con `success (extracted)` 0,15 s después, sin esperar los 20 s |
 | Expediciones 2 y 3 (cuatro miembros) | Un rig en cada una, `Spawns` 2 y 3. En la 2 cayeron dos miembros y vencieron a los 20,2 s y 19,9 s; los otros dos siguieron activos y la expedición terminó `failure (time)` al agotarse `ActiveSeconds`. La 3 terminó igual sin que nadie actuara. Rig eliminado y `WAITING` en ambas |
 
+**Rescate con cinco clientes (sesión aparte, 15 de noviembre, sobre `cb6abc6`, mismo código de `src/`).** Dos expediciones en el mismo servidor; Salida del servidor sin errores.
+
+| Paso | Resultado |
+|---|---|
+| Expedición 1: el rescatador queda en el límite de alcance | Player2 se colocó a 8,9 studs del caído. El prompt aparecía y desaparecía y la pulsación no llegó a empezar; fallo de colocación del guion. El Eco derribó después a Player5 y a Player2, y los tres vencieron a los 20,02 s, 19,95 s y 19,97 s |
+| Un caído mantiene E sobre su propia marca | Con la tecla real y la pulsación completa de 3 s, cinco veces: el servidor respondió «No puedes interactuar en este momento.» las cinco |
+| Solicitud de otro miembro cuando la caída ya se resolvió | «Esta interacción ya no está disponible.» |
+| Expedición 2: rescate con la tecla E | Player1 cayó en 369,85. Player2, a 3,5 studs, vio el prompt en 369,88, empezó a pulsar en 370,65 y completó en 373,67. Player1 volvió a `active` 3,83 s después de caer, en el mismo sitio. `Has levantado a Player1.` llegó solo a Player2 |
+| Solicitud tardía de Player3 tras ese rescate | «Esta interacción ya no está disponible.»: la caída se resolvió una sola vez |
+| El temporizador de esa caída | No actuó: 30 s después Player1 seguía activo |
+| El Eco elige al miembro visible más cercano | Tras el `Cooldown` derribó a Player5, que estaba a 3,2 studs, y no al rescatador, a 6,2; Player5 venció a los 20,0 s |
+
 ### Servidor y dos clientes con El Eco apagado
 
 Sin el atributo `EchoVesper`, tiempos por defecto, semilla 10.
@@ -140,12 +152,12 @@ Sin el atributo `EchoVesper`, tiempos por defecto, semilla 10.
 
 - **Latencia del arnés.** Entre dos llamadas mías al MCP pasaron de 20 s a varios minutos. El primer intento de rescate falló por eso: la tecla llegó 20 s tarde. Funcionó dejando la tecla ciclando en el cliente antes de provocar la caída.
 - **Teletransportes.** Un personaje recién teletransportado por el servidor puede seguir, para el servidor, en su posición anterior durante una fracción de segundo. Un aviso de `Cooldown` no llegó a un rescatador teletransportado 0,1 s antes; no es el caso de un jugador que camina.
-- **Sesión de 5 clientes.** Dos intentos de rescate con la tecla E no se completaron: en uno la pulsación empezó tarde y en el otro las teclas inyectadas no llegaron al cliente (ningún `KEY E` registrado). Un tercer intento se cortó al lanzar las ventanas.
+- **Sesión de 5 clientes.** El rescate necesitó cinco intentos. En el primero la pulsación empezó tarde; en el segundo las teclas inyectadas no llegaron al cliente (ningún `KEY E` registrado); el tercero se cortó al lanzar las ventanas; en el cuarto el rescatador quedó en el límite de alcance del prompt. Funcionó en el quinto, con el rescatador a 3,5 studs del caído y la tecla ya ciclando en su cliente antes de la caída.
+- **Señal de teclas.** Para saber desde el servidor que la tecla ya ciclaba, el cliente hacía saltar al personaje. `Humanoid.Jump = true` no sirve, porque el módulo de control del jugador lo sobrescribe cada frame; hubo que usar `ChangeState(Jumping)`.
 
 ## Pendiente
 
-- **Rescate con 5 clientes.** Validado con 2; con 5 no se llegó a completar (ver arriba).
-- **Dos solicitudes de rescate en vuelo a la vez.** No se pudo provocar a través de prompts reales. El servidor atiende las solicitudes de una en una y el manejador no cede entre la comprobación y el cambio; la segunda encontraría la interacción ya retirada. Queda sin prueba en vivo.
+- **Dos pulsaciones de rescate que terminan en el mismo instante.** No se pudo provocar con prompts reales. Sí se comprobó en vivo, dos veces, que una solicitud que llega después de resolverse la caída recibe «Esta interacción ya no está disponible.». El servidor atiende las solicitudes de una en una y el manejador no cede entre la comprobación y el cambio, así que el caso simultáneo se reduce a ese.
 - **Expedición sin criatura tras agotar los reintentos.** En vivo se vieron dos intentos fallidos y la aparición en el tercero; el estado final `absent` lo cubre solo `EchoPlacement.spec`.
 - **Un playtest humano**, con 2 y con 5 jugadores: ritmo, si los 20 s y los 3 s se sienten bien, si levantarse junto a El Eco es justo (en solitario lo volvió a detectar 1,5 s después de levantarse, con el tiempo completo de `Stalk` por delante).
 - **Móvil, mando y red lenta.**
