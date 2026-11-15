@@ -16,7 +16,7 @@ Lleva El Eco del recinto de prueba ([`SPRINT_3.md`](SPRINT_3.md)) a las expedici
 ## Cómo repetir las pruebas
 
 1. **Build, formato y lint:** los tres comandos de `README.md`.
-2. **Suites en modo edición** (barra de comandos o `require` del módulo): `MatchRules.spec PASS (58 checks)`, `EchoRules.spec PASS (82 checks)`, `EchoSenses.spec PASS (25 checks)`, `ExpeditionPlan.spec PASS (23 checks)`, `EchoPlacement.spec PASS (26 checks)` y `MonsterService.spec PASS (27 checks)`.
+2. **Suites en modo edición** (barra de comandos o `require` del módulo): `MatchRules.spec PASS (79 checks)`, `EchoRules.spec PASS (82 checks)`, `EchoSenses.spec PASS (25 checks)`, `ExpeditionPlan.spec PASS (23 checks)`, `EchoPlacement.spec PASS (26 checks)` y `MonsterService.spec PASS (27 checks)`.
 3. **Geometría:** pulsa Play y ejecuta `tests/VesperGeometry.spec.luau` en el servidor, fuera de una expedición. Resultado esperado: `VesperGeometry.spec PASS (11 checks)`. El arranque debe registrar `Map check: 28/28 candidate points are clear and reachable`.
 4. **El Eco activo:** en la copia local, pon el atributo booleano `EchoVesper = true` en `Workspace` (modo edición) y pulsa Play. El arranque registra `El Eco is enabled for Complejo Vesper expeditions`. Inicia una expedición: 20 s después de `ACTIVE` aparece `[THE_LAST_SHIFT][ECHO] expedition <runId>: appeared at (x, z) on attempt N`. El estado se refleja en los atributos de `ServerStorage.EchoDebug` (`Presence`, `Attempts`, `Detail`, `Spawns`, `State`, `Reason`, `Position`, `Seeing`, `NoiseMemory`), que no se replican.
 5. **Semilla:** el servidor registra `Objectives: … (seed N)`. Para repetir un reparto, pon el atributo numérico `ExpeditionSeed` en `Workspace` antes de iniciar. Dos expediciones seguidas con la misma semilla no dan el mismo reparto: la segunda evita repetir el anterior.
@@ -36,7 +36,7 @@ Código probado: commit `eb44754`. Las sesiones de 2 y 5 clientes del 13 y 14 de
 | Prueba | Resultado |
 |---|---|
 | `rojo build default.project.json`, `stylua --check src tests`, `selene src tests` | Correctos: `Built project`, sin salida, 0 errores y 0 avisos |
-| Suites en modo edición | `MatchRules 58`, `EchoRules 82`, `EchoSenses 25`, `ExpeditionPlan 23`, `EchoPlacement 26`, `MonsterService 27`: todas `PASS` |
+| Suites en modo edición | `MatchRules 58` (79 tras la corrección del plazo del rescate, más abajo), `EchoRules 82`, `EchoSenses 25`, `ExpeditionPlan 23`, `EchoPlacement 26`, `MonsterService 27`: todas `PASS` |
 | `VesperGeometry.spec` en el servidor con Play | `PASS (11 checks)`: 28 candidatos libres y con ruta, 27 tramos de patrulla transitables, ruta de cada punto de aparición a cada circuito, 3 paneles de cristal marcados, visión a través del cristal, muro opaco y cristal con muro detrás bloquean, y la ruta a pie rodea el cristal |
 | Mutaciones (se cambia una línea del módulo y la suite debe fallar) | Fallan como se espera al quitar: la distancia mínima, la comprobación de ruta, la revalidación tras la ruta, el reparto por zonas menos usadas, el rechazo del reparto repetido, el filtro de candidatos usables, la condición de objetivo colocable, la lista de cristal en la visión y la regla de solitario |
 
@@ -142,6 +142,25 @@ Sin el atributo `EchoVesper`, tiempos por defecto, semilla 10.
 | Sin criatura | 0 rigs y sin `ServerStorage.EchoDebug` al arrancar, 25 s dentro de `ACTIVE`, tras `RESULTS` y 25 s dentro de la segunda expedición; el arranque no mostró la línea de El Eco |
 | Sin avisos | 0 `MonsterCue` en los dos clientes; etiqueta de avisos oculta |
 | Sin errores del juego | La Salida del servidor solo muestra el arranque, `Map check: 28/28` y las fases de las dos expediciones |
+
+## Corrección tras la revisión de Codex del PR 16: plazo del rescate
+
+Codex revisó el PR en `17d8ef0` (CI #50 en verde) y encontró un caso: el manejador del rescate solo comprobaba que la caída siguiera abierta. Si el reloj del servidor ya había llegado a `downedAt + DownedSeconds` pero el callback del temporizador aún no había corrido, una solicitud podía levantar al miembro fuera de plazo.
+
+**Corrección.** La solicitud de rescate y el temporizador resuelven la caída por la misma función pura, `MatchRules.resolveFall`, que decide con el reloj del servidor y deja el resultado anotado en la caída. Antes de los 20 s la solicitud rescata; en el límite o después la caída vence por el camino de siempre (incapacitado en un grupo), el rescatador recibe «Demasiado tarde: ya no se le puede levantar.» y el temporizador, cuando corre, la encuentra resuelta. Lo que llegue segundo no cambia nada. Siguen igual los guards de expedición y de caída, la pulsación sostenida de 3 s y la recuperación automática en solitario.
+
+| Prueba | Resultado |
+|---|---|
+| `MatchRules.spec` con las 21 comprobaciones nuevas y el comportamiento anterior (la solicitud no mira el reloj) | `FAIL (5/79)`: rescate en el límite, después del límite y solicitud tardía antes de que corra el temporizador |
+| `MatchRules.spec` con la corrección | `PASS (79 checks)`. Cubre: antes del límite, en el límite y después; solicitud y luego temporizador; temporizador y luego solicitud; solicitud tardía antes del temporizador; dos solicitudes; solitario con y sin recuperación; y que una segunda resolución no cambia el resultado |
+| Otras dos mutaciones | Fallan como se espera: aceptar el rescate justo en el límite (`<=`) y quitar la resolución única |
+| Demás suites | `EchoRules 82`, `EchoSenses 25`, `ExpeditionPlan 23`, `EchoPlacement 26`, `MonsterService 27`: `PASS` |
+| `rojo build`, `stylua --check src tests`, `selene src tests` | Correctos |
+| Servidor y dos clientes, El Eco activo: rescate con la tecla E | Player1 cayó en 41,61. Player2, a 3,5 studs, empezó a pulsar en 42,06 y completó en 45,07. Player1 volvió a `active` 3,47 s después de caer, en el mismo sitio; `Has levantado a Player1.` llegó a Player2. El temporizador de esa caída no actuó después |
+| Misma sesión: caída sin rescate | 20,02 s después: `incapacitated`, movido al lobby; la expedición siguió con Player2. Una solicitud de Player2 enviada entonces recibió «Esta interacción ya no está disponible.» |
+| Salida del servidor | Sin errores |
+
+**Qué no se probó en vivo.** La carrera exacta (una solicitud resuelta en el mismo frame en que vence el plazo, antes del callback) no se puede provocar con dos clientes: depende del orden en que el motor atiende el evento remoto y el temporizador. La cubre la regresión determinista, que ejercita la misma función que usa `MatchService`; el paso de `MatchService` a esa función no tiene prueba propia, porque los servicios no se pueden cargar en modo edición.
 
 ## Revisión independiente
 
