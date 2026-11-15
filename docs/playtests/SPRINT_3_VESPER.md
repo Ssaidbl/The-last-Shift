@@ -166,6 +166,7 @@ Codex revisó el PR en `17d8ef0` (CI #50 en verde) y encontró un caso: el manej
 
 - **Intermedia (Codex, sobre el trabajo sin confirmar):** dos hallazgos, los dos corregidos antes de `eb44754`. El reparto volvía a usar candidatos rechazados cuando un grupo se quedaba corto, y la aparición leía las posiciones de los miembros antes de un cálculo de ruta que cede la ejecución. Sus regresiones están en `ExpeditionPlan.spec` y `EchoPlacement.spec`.
 - **Final, sobre `6b25496`, tras `git fetch origin`:** `codex review --base origin/main` no pudo leer el repositorio. El sandbox de Codex se ejecuta con otro usuario de Windows y git rechaza este worktree por propiedad dudosa; aceptarlo exige cambiar la configuración de git de ese usuario, que no se tocó. En su lugar se ejecutó `codex exec --sandbox read-only` con el diff contra `origin/main` en un archivo y el árbol de trabajo a la vista. Resultado: sin hallazgos de corrección en `src/` y `tests/`. Fue una revisión estática.
+- **Tras la corrección del plazo del rescate, sobre `694dfed`, tras `git fetch origin`:** `codex review --base origin/main` volvió a fallar por la misma causa. `codex exec --sandbox read-only` sobre el diff completo y sobre el diff de la corrección: sin hallazgos. Confirmó que el rescate solo se acepta con `now < downedAt + DownedSeconds` y que la primera resolución gana. Revisión estática.
 
 ## Incidencias de las pruebas
 
