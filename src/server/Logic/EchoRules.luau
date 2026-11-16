@@ -9,6 +9,7 @@ export type State = "Patrol" | "Investigate" | "Search" | "Stalk" | "Chase" | "A
 export type Config = {
 	ExposeDistance: number,
 	StalkExposeSeconds: number,
+	SightGraceSeconds: number,
 	LoseSightSeconds: number,
 	InvestigateLingerSeconds: number,
 	SearchSeconds: number,
@@ -16,14 +17,20 @@ export type Config = {
 	NoiseMemoryCap: number,
 	ChaseMaxSeconds: number,
 	AttackRange: number,
+	AttackVerticalReach: number,
 	AttackWindupSeconds: number,
 	CooldownSeconds: number,
 	ClueMaxAgeSeconds: number,
 }
 
--- What the sensors confirmed since the last step. `seen` already passed the server's view cone and line of sight.
+-- One target the sensors confirmed: it already passed the server's view cone and line of sight.
+-- `distance` is on the floor plane; `vertical` is how far above or below the creature's floor the target stands.
+export type Sighting = { targetId: number, position: Vector3, distance: number, vertical: number? }
+
+-- What the sensors confirmed since the last step.
 export type Percept = {
-	seen: { targetId: number, position: Vector3, distance: number }?,
+	seen: Sighting?, -- the closest target in view
+	visible: { Sighting }?, -- every target in view; nil means only `seen`
 	heard: { position: Vector3 }?,
 	arrived: boolean, -- the creature reached `memory.goal`
 	blocked: boolean, -- no path leads to `memory.goal`
@@ -33,6 +40,10 @@ export type Percept = {
 -- Last known position: where a clue pointed and when, never a live position.
 export type Clue = { kind: "sight" | "noise", position: Vector3, at: number }
 
+-- How long one target has been watched. `since` is when this sighting began; a gap in view no longer than
+-- SightGraceSeconds does not end it, and the time out of view is never counted.
+export type Exposure = { since: number, seconds: number, lastSeenAt: number, missed: boolean }
+
 -- Everything El Eco remembers. It lives for one expedition: `EchoRules.new` starts it empty.
 export type Memory = {
 	state: State,
@@ -41,9 +52,9 @@ export type Memory = {
 	clue: Clue?,
 	targetId: number?,
 	lastSeenAt: number?,
-	seenSince: number?, -- start of the current unbroken sighting of seenTargetId
-	seenTargetId: number?, -- who that sighting is of: time spent watching one player never counts against another
+	exposure: { [number]: Exposure }, -- per target seen this expedition; bounded by the party size
 	chaseExhaustedAt: number?, -- set while searching after a chase hit its time limit
+	blockedChase: { since: number, at: number }?, -- set while searching after a chase lost its route
 	arrivedAt: number?,
 	noiseCount: number, -- bounded; only lengthens searches
 }
@@ -56,7 +67,7 @@ export type StepResult = {
 local EchoRules = {}
 
 function EchoRules.new(now: number): Memory
-	return { state = "Patrol", since = now, noiseCount = 0 }
+	return { state = "Patrol", since = now, noiseCount = 0, exposure = {} }
 end
 
 -- Search length grows with remembered noise, up to the cap: adaptation changes effort, never knowledge.
@@ -70,25 +81,71 @@ local function enter(memory: Memory, state: State, now: number, goal: Vector3?)
 	memory.goal = goal
 	memory.arrivedAt = nil
 	memory.chaseExhaustedAt = nil
+	memory.blockedChase = nil
+end
+
+-- Updates how long each target has been watched. A target counts time only while it is in view on consecutive
+-- steps; a gap of up to SightGraceSeconds keeps what it had (a blink at a corner does not start over), a longer
+-- one forgets it. Nothing here knows where a target is while it is out of view.
+local function watch(memory: Memory, visible: { Sighting }, now: number, config: Config)
+	local inView: { [number]: boolean } = {}
+	for _, sighting in visible do
+		inView[sighting.targetId] = true
+		local entry = memory.exposure[sighting.targetId]
+		if entry and entry.missed and now - entry.lastSeenAt > config.SightGraceSeconds then
+			entry = nil
+		end
+		if not entry then
+			entry = { since = now, seconds = 0, lastSeenAt = now, missed = false }
+			memory.exposure[sighting.targetId] = entry
+		elseif not entry.missed then
+			entry.seconds += now - entry.lastSeenAt
+		end
+		entry.lastSeenAt = now
+		entry.missed = false
+	end
+	for targetId, entry in memory.exposure do
+		if not inView[targetId] then
+			entry.missed = true -- whether the gap was within the grace is decided when the target is seen again
+		end
+	end
+end
+
+-- The closest sighting that `accepts` lets through.
+local function closest(visible: { Sighting }, accepts: (Sighting) -> boolean): Sighting?
+	local best: Sighting? = nil
+	for _, sighting in visible do
+		if accepts(sighting) and (not best or sighting.distance < best.distance) then
+			best = sighting
+		end
+	end
+	return best
 end
 
 -- Advances the state machine by one tick. Mutates and returns nothing but the outcome of this step.
 function EchoRules.step(memory: Memory, percept: Percept, now: number, config: Config): StepResult
 	local seen, heard = percept.seen, percept.heard
+	local visible: { Sighting } = percept.visible or (if seen then { seen } else {})
+	watch(memory, visible, now, config)
+
+	local function withinReach(sighting: Sighting): boolean
+		return sighting.distance <= config.AttackRange and (sighting.vertical or 0) <= config.AttackVerticalReach
+	end
+	-- The target of a wind-up stays the target: somebody else coming closer does not take its place.
+	local locked: Sighting? = nil
+	if memory.state == "Attack" then
+		locked = closest(visible, function(sighting: Sighting): boolean
+			return sighting.targetId == memory.targetId
+		end)
+	end
+
 	if seen then
-		memory.clue = { kind = "sight", position = seen.position, at = now }
+		local focus = locked or seen
+		memory.clue = { kind = "sight", position = focus.position, at = now }
 		memory.lastSeenAt = now
-		if memory.seenTargetId ~= seen.targetId then
-			memory.seenTargetId = seen.targetId
-			memory.seenSince = now
-		end
-	else
-		memory.seenSince = nil
-		memory.seenTargetId = nil
-		if heard then
-			memory.clue = { kind = "noise", position = heard.position, at = now }
-			memory.noiseCount = math.min(memory.noiseCount + 1, config.NoiseMemoryCap)
-		end
+	elseif heard then
+		memory.clue = { kind = "noise", position = heard.position, at = now }
+		memory.noiseCount = math.min(memory.noiseCount + 1, config.NoiseMemoryCap)
 	end
 	local clue = memory.clue
 	local sightAge = if memory.lastSeenAt then now - memory.lastSeenAt else math.huge
@@ -119,13 +176,23 @@ function EchoRules.step(memory: Memory, percept: Percept, now: number, config: C
 		end
 	elseif state == "Search" then
 		-- A chase that hit its time limit resumes only on a sighting that began after it ended: the target was
-		-- lost and found again, or another player came into view. The sighting it already had does not count,
-		-- or the limit would last a single tick.
+		-- lost (for longer than the grace) and found again, or another player came into view. The sighting it
+		-- already had does not count, or the limit would last a single tick.
 		local exhaustedAt = memory.chaseExhaustedAt
-		local stale = exhaustedAt ~= nil and (memory.seenSince or now) <= exhaustedAt
-		if seen and not stale then
-			memory.targetId = seen.targetId
-			enter(memory, "Chase", now, seen.position)
+		local found = closest(visible, function(sighting: Sighting): boolean
+			local entry = memory.exposure[sighting.targetId]
+			return not (exhaustedAt and entry and entry.since <= exhaustedAt)
+		end)
+		if found then
+			-- A chase that only lost its route keeps its clock when the same sighting brings it back, so
+			-- bouncing between a blocked route and a target still in view cannot outlast the chase limit.
+			local interrupted = memory.blockedChase
+			local entry = memory.exposure[found.targetId]
+			memory.targetId = found.targetId
+			enter(memory, "Chase", now, found.position)
+			if interrupted and entry and entry.since <= interrupted.at then
+				memory.since = interrupted.since
+			end
 			return { reason = "found by sight" }
 		elseif heard and clue and not seen then
 			enter(memory, "Investigate", now, clue.position)
@@ -134,19 +201,24 @@ function EchoRules.step(memory: Memory, percept: Percept, now: number, config: C
 			memory.clue = nil
 			memory.targetId = nil
 			-- Detection starts from scratch: a target still in view is watched for a full exposure time again.
-			memory.seenSince = nil
-			memory.seenTargetId = nil
+			memory.exposure = {}
 			enter(memory, "Patrol", now, nil)
 			return { reason = "search exhausted" }
 		end
 	elseif state == "Stalk" then
 		if seen then
-			memory.targetId = seen.targetId
-			local watched = now - (memory.seenSince or now)
-			if seen.distance <= config.ExposeDistance or watched >= config.StalkExposeSeconds then
-				enter(memory, "Chase", now, seen.position)
+			-- Exposed: close enough, or watched long enough. Each target has its own watch time.
+			local exposed = closest(visible, function(sighting: Sighting): boolean
+				local entry = memory.exposure[sighting.targetId]
+				return sighting.distance <= config.ExposeDistance
+					or (entry ~= nil and entry.seconds >= config.StalkExposeSeconds)
+			end)
+			if exposed then
+				memory.targetId = exposed.targetId
+				enter(memory, "Chase", now, exposed.position)
 				return { reason = "target exposed" }
 			end
+			memory.targetId = seen.targetId
 		elseif heard and clue then
 			enter(memory, "Chase", now, clue.position)
 			return { reason = "target made noise" }
@@ -155,6 +227,7 @@ function EchoRules.step(memory: Memory, percept: Percept, now: number, config: C
 			return { reason = "lost sight" }
 		end
 	elseif state == "Chase" then
+		local reachable = closest(visible, withinReach)
 		if now - memory.since >= config.ChaseMaxSeconds then
 			-- The limit is checked first, so it wins any tie on its own tick: a chase that is out of time starts no
 			-- attack, and a path blocked on that tick does not turn it into an ordinary blocked chase, which the
@@ -163,17 +236,23 @@ function EchoRules.step(memory: Memory, percept: Percept, now: number, config: C
 			enter(memory, "Search", now, center)
 			memory.chaseExhaustedAt = now
 			return { reason = "chase timed out" }
-		elseif seen and seen.distance <= config.AttackRange then
-			memory.targetId = seen.targetId
+		elseif reachable then
+			memory.targetId = reachable.targetId
 			enter(memory, "Attack", now, nil)
 			return { reason = "in range" }
-		elseif percept.blocked then
+		elseif percept.blocked and not seen then
+			-- No route and nothing in view: search from where it stands. The chase clock is kept in case the
+			-- same sighting comes back.
+			local since = memory.since
 			enter(memory, "Search", now, percept.at or memory.goal)
+			memory.blockedChase = { since = since, at = now }
 			return { reason = "path blocked" }
 		elseif sightAge >= config.LoseSightSeconds and now - memory.since >= config.LoseSightSeconds then
 			enter(memory, "Search", now, if clue then clue.position else nil)
 			return { reason = "lost trail" }
 		elseif clue then
+			-- This also covers a target in view with no route to it: the chase holds, keeps watching and keeps
+			-- its clock, and the runtime asks for a route again only on new evidence or after a pause.
 			if seen then
 				memory.targetId = seen.targetId
 			end
@@ -182,7 +261,7 @@ function EchoRules.step(memory: Memory, percept: Percept, now: number, config: C
 	elseif state == "Attack" then
 		if now - memory.since >= config.AttackWindupSeconds then
 			local targetId = memory.targetId
-			local hit = seen ~= nil and seen.targetId == targetId and seen.distance <= config.AttackRange
+			local hit = locked ~= nil and withinReach(locked)
 			enter(memory, "Cooldown", now, nil)
 			return {
 				reason = if hit then "attack landed" else "attack missed",
