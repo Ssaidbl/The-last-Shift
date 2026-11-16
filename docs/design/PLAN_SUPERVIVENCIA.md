@@ -73,7 +73,7 @@ Recursos: animación de carrera y sonido de pasos de serie del personaje de Robl
 | Cambio | Dónde | Hipótesis que cierra |
 |---|---|---|
 | Exposición acumulada por jugador con una gracia corta y acotada: un hueco de visión menor que la gracia no borra lo acumulado; sin visión más tiempo, decae | `EchoRules` | H2, H4 |
-| Varios rayos por candidato (torso, cabeza y hombros), solo para quien ya está dentro del cono | `MonsterService`, `EchoSenses` | H3 |
+| Varios rayos por candidato, al centro de partes reales del cuerpo (torso, cabeza y brazos), solo para quien ya está dentro del cono | `MonsterService`, `EchoSenses` | H3 |
 | Al perder de vista en `Stalk`, ir primero a la última posición conocida y después muestrear alrededor | `EchoRules`, `MonsterService` | H1, H9 |
 | `Chase` sin ruta: esperar y reintentar solo con evidencia nueva o ruta nueva, con el mismo límite de persecución, sin rebote `Search ↔ Chase` | `EchoRules` | H5 |
 | El ataque fija su objetivo durante el aviso | `MonsterService` (percepción del objetivo fijado) | H6 |
@@ -142,7 +142,7 @@ Cambios respecto al plan inicial: la postura deja de activarse sola al entrar en
 |---|---|
 | 1. Un solo responsable del movimiento | Hecho; ver el registro de pruebas |
 | 2. Sprint y stamina | Candidato; ver el registro de pruebas y sus pendientes |
-| 3. El Eco: percepción y persecución | Pendiente |
+| 3. El Eco: percepción y persecución | Candidato; ver el registro de pruebas y sus pendientes |
 | 4. Conductos y pasos estrechos | Pendiente |
 | 5. El Eco y los conductos | Pendiente |
 | 6. Criterio integral y medición | Pendiente |
