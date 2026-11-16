@@ -76,6 +76,9 @@ type Run = {
 	waypoints: { Vector3 },
 	waypointIndex: number,
 	pathGoal: Vector3?, -- destination of the current route
+	failedGoal: Vector3?, -- destination of the last request that found no path, and when it failed
+	failedAt: number,
+	searchCentreVisited: boolean, -- a search goes to its centre (the last known position) before sampling around it
 	path: Path?,
 	blockedConnection: RBXScriptConnection?,
 	computePath: ComputePath,
@@ -166,6 +169,9 @@ local function destinationFor(run: Run): Vector3?
 		return memory.goal
 	elseif memory.state == "Search" then
 		local center = memory.goal
+		if center and not run.searchCentreVisited then
+			return center -- first where the clue pointed; only then around it
+		end
 		if center and not run.searchPoint then
 			local angle = run.random:NextNumber(0, 2 * math.pi)
 			local radius = run.random:NextNumber(Config.ArriveDistance, Config.SearchRadius)
@@ -189,6 +195,15 @@ local function requestPath(run: Run, destination: Vector3?, now: number)
 	if run.computing or now - run.lastComputeAt < Config.RepathSeconds then
 		return
 	end
+	-- No path was found to this same place a moment ago: wait, unless the destination has really moved.
+	local failed = run.failedGoal
+	if
+		failed
+		and (destination - failed).Magnitude <= Config.RepathDistance
+		and now - run.failedAt < Config.BlockedRetrySeconds
+	then
+		return
+	end
 	run.computing = true
 	run.lastComputeAt = now
 	run.pathComputes += 1
@@ -207,9 +222,12 @@ local function requestPath(run: Run, destination: Vector3?, now: number)
 		run.computing = false
 		clearRoute(run)
 		if not waypoints then
-			run.blocked = true -- no route: the rules fall back instead of waiting here
+			run.blocked = true -- no route: the rules decide whether to wait or to fall back
+			run.failedGoal = target
+			run.failedAt = os.clock()
 			return
 		end
+		run.failedGoal = nil
 		run.waypoints = waypoints
 		run.waypointIndex = math.min(2, #waypoints) -- the first waypoint is where it already stands
 		run.pathGoal = target
@@ -253,9 +271,15 @@ local function move(run: Run, dt: number)
 	end
 end
 
--- The closest living target inside the view cone with nothing between it and the creature's eyes.
--- Walls and cover block the ray; the targets' characters and the caller's see-through parts do not.
-local function see(run: Run): { targetId: number, position: Vector3, distance: number }?
+-- The parts a sight ray is aimed at: the torso, the head and both arms, under the names either rig type uses.
+-- A character has at most four of them. Rays go to real parts only, never to the air beside a target.
+local SIGHT_PARTS = { "HumanoidRootPart", "Head", "LeftUpperArm", "RightUpperArm", "Left Arm", "Right Arm" }
+
+-- Every living target inside the view cone with a clear line from the creature's eyes to the centre of its torso,
+-- its head or one of its arms, closest first: somebody leaning out of a corner is seen, somebody wholly behind it is
+-- not. Walls and cover block the rays; the targets' characters and the caller's see-through parts do not. Being
+-- close never grants sight through a wall.
+local function see(run: Run): { EchoRules.Sighting }
 	local feet = floorPosition(run)
 	local eye = feet + Vector3.new(0, Config.EyeHeight, 0)
 	local targets = run.targets()
@@ -265,7 +289,7 @@ local function see(run: Run): { targetId: number, position: Vector3, distance: n
 	end
 	run.sightParams.FilterDescendantsInstances = characters
 
-	local best = nil
+	local visible: { EchoRules.Sighting } = {}
 	for _, target in targets do
 		local root = target.character:FindFirstChild("HumanoidRootPart")
 		local humanoid = target.character:FindFirstChildOfClass("Humanoid")
@@ -273,20 +297,40 @@ local function see(run: Run): { targetId: number, position: Vector3, distance: n
 			local position = root.Position
 			local inCone =
 				EchoSenses.inViewCone(eye, run.facing, position, Config.VisionRange, Config.VisionHalfAngleDegrees)
-			if inCone and Workspace:Raycast(eye, position - eye, run.sightParams) == nil then
-				local distance = Vector3.new(position.X - feet.X, 0, position.Z - feet.Z).Magnitude
-				if not best or distance < best.distance then
-					-- Maps have a single level, so the target's floor point is at the creature's own height.
-					best = {
-						targetId = target.id,
-						position = Vector3.new(position.X, feet.Y, position.Z),
-						distance = distance,
-					}
+			local clear = false
+			if inCone then
+				for _, name in SIGHT_PARTS do
+					local part = target.character:FindFirstChild(name)
+					if
+						part
+						and part:IsA("BasePart")
+						and Workspace:Raycast(eye, part.Position - eye, run.sightParams) == nil
+					then
+						clear = true
+						break
+					end
 				end
+			end
+			if clear then
+				-- The route goes along the floor, so the clue is the target's floor point at the creature's own
+				-- height; `vertical` keeps how far above or below that floor the target's feet really are.
+				-- An R6 humanoid reports no hip height: its root is three studs above its feet.
+				local standing = if humanoid.RigType == Enum.HumanoidRigType.R6
+					then 3
+					else humanoid.HipHeight + root.Size.Y / 2
+				table.insert(visible, {
+					targetId = target.id,
+					position = Vector3.new(position.X, feet.Y, position.Z),
+					distance = Vector3.new(position.X - feet.X, 0, position.Z - feet.Z).Magnitude,
+					vertical = math.abs(position.Y - standing - feet.Y),
+				})
 			end
 		end
 	end
-	return best
+	table.sort(visible, function(a: EchoRules.Sighting, b: EchoRules.Sighting): boolean
+		return a.distance < b.distance
+	end)
+	return visible
 end
 
 -- The nearest noise since the last tick that carries as far as the creature.
@@ -329,10 +373,12 @@ end
 
 local function decide(run: Run, now: number)
 	local memory = run.memory
-	local seen = see(run)
+	local visible = see(run)
+	local seen = visible[1]
 	run.seeing = seen ~= nil
 	local result = EchoRules.step(memory, {
 		seen = seen,
+		visible = visible,
 		heard = hear(run),
 		arrived = run.arrived,
 		blocked = run.blocked,
@@ -358,6 +404,7 @@ local function decide(run: Run, now: number)
 		print(`{LOG_PREFIX} -> {line}`)
 		sendCue(run)
 		run.searchPoint = nil
+		run.searchCentreVisited = false
 		run.arrived = false
 		invalidateRoute(run)
 	elseif memory.state == "Patrol" and (run.arrived or wasBlocked) then
@@ -366,6 +413,7 @@ local function decide(run: Run, now: number)
 		run.arrived = false
 		invalidateRoute(run)
 	elseif memory.state == "Search" and (run.arrived or wasBlocked) then
+		run.searchCentreVisited = true -- reached, or cannot be reached: from here on, around it
 		run.searchPoint = nil
 		run.arrived = false
 		invalidateRoute(run)
@@ -419,6 +467,8 @@ function MonsterService.start(options: StartOptions)
 		computing = false,
 		routeToken = 0,
 		lastComputeAt = -math.huge,
+		failedAt = -math.huge,
+		searchCentreVisited = false,
 		pathComputes = 0,
 		staleRoutes = 0,
 		arrived = false,
