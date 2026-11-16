@@ -562,6 +562,15 @@ local function onCharacterAdded(player: Player, character: Model)
 	-- The connection dies with the character; the check ignores a stale character after a respawn.
 	humanoid.Died:Connect(function()
 		if player.Character == character then
+			-- Why a member left the run must be readable afterwards: a death is not a hit from El Eco.
+			if findMember(player) then
+				local at = (root :: BasePart).Position
+				print(
+					`{LOG_PREFIX} {player.DisplayName} died at ({math.round(at.X)}, {math.round(at.Y)}, {math.round(
+						at.Z
+					)})` .. ` during {GameStateService.getState()}`
+				)
+			end
 			onMemberDown(player, "incapacitated")
 		end
 	end)
