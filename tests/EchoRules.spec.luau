@@ -214,11 +214,13 @@ for _, offset in { 1, 2, 3 } do
 end
 EchoRules.step(memory, sees(Config.ExposeDistance, 2), now + 3.5, Config)
 check("a second player who appears close is still chased at once", memory.state == "Chase" and memory.targetId == 2)
+-- 3.5 s watched, a gap longer than the grace, 0.8 s more: kept, that would be over the exposure time.
 memory, now = reach("Stalk")
-EchoRules.step(memory, sees(MID, 1), now + 2, Config)
-EchoRules.step(memory, QUIET, now + 2.1, Config)
-EchoRules.step(memory, sees(MID, 1), now + 2.1 + Config.SightGraceSeconds + 0.2, Config)
-EchoRules.step(memory, sees(MID, 1), now + Config.StalkExposeSeconds + EDGE, Config)
+EchoRules.step(memory, sees(MID, 1), now + 3.5, Config)
+check("setup: 3.5 s of watching is not yet the exposure time", memory.state == "Stalk")
+EchoRules.step(memory, QUIET, now + 3.6, Config)
+EchoRules.step(memory, sees(MID, 1), now + 3.6 + Config.SightGraceSeconds + 0.2, Config)
+EchoRules.step(memory, sees(MID, 1), now + 3.6 + Config.SightGraceSeconds + 1, Config)
 check("a sighting broken for longer than the grace restarts the exposure time", memory.state == "Stalk")
 
 -- A blink shorter than the grace keeps the watch time, and the time out of view is not counted.
@@ -296,6 +298,27 @@ check(
 	"with both in view the one watched long enough is chased, not the nearer newcomer",
 	memory.state == "Chase" and memory.targetId == 1 and memory.goal == sighting(1, MID).position
 )
+local crossingAt = now + Config.StalkExposeSeconds + EDGE
+EchoRules.step(memory, both(sighting(1, MID), sighting(2, MID - 8)), crossingAt + 0.1, Config)
+EchoRules.step(memory, both(sighting(1, MID - 1), sighting(2, MID - 9)), crossingAt + 0.2, Config)
+check(
+	"and the chase stays on that player on the ticks after, with the newcomer still nearer",
+	memory.state == "Chase" and memory.targetId == 1 and memory.goal == sighting(1, MID - 1).position
+)
+EchoRules.step(memory, both(sighting(1, MID - 1), sighting(2, Config.AttackRange)), crossingAt + 0.3, Config)
+check("anybody who gets within reach of a chase is attacked", memory.state == "Attack" and memory.targetId == 2)
+memory, now = reach("Chase")
+EchoRules.step(memory, sees(MID, 1), now + 0.1, Config)
+EchoRules.step(
+	memory,
+	{ seen = sighting(2, MID), visible = { sighting(2, MID) }, arrived = false, blocked = false },
+	now + 0.2,
+	Config
+)
+check(
+	"a chase whose target is out of view turns to whoever it sees",
+	memory.state == "Chase" and memory.targetId == 2 and memory.goal == sighting(2, MID).position
+)
 
 -- Invariant 5: a chase that ran out of time does not start again on the sighting it already had.
 -- It resumes only on new evidence: the target is lost and seen again, another player comes into view,
@@ -352,6 +375,58 @@ memory, now = exhaustedChase()
 EchoRules.step(memory, sees(MID, 1), now + 1, Config)
 result = EchoRules.step(memory, sees(MID, 9), now + 1.1, Config)
 check("another player coming into view restarts the chase", memory.state == "Chase" and memory.targetId == 9)
+
+-- The player the limit set aside stays set aside while somebody else is chased: nearer, or even within reach.
+memory, now = exhaustedChase()
+EchoRules.step(memory, both(sighting(1, 10), sighting(9, MID)), now + 0.1, Config)
+check(
+	"with the old target still in view, a newcomer is the one chased",
+	memory.state == "Chase" and memory.targetId == 9
+)
+result = EchoRules.step(memory, both(sighting(1, 10), sighting(9, MID)), now + 0.2, Config)
+check(
+	"and that chase does not drift to the nearer old target",
+	memory.state == "Chase" and memory.targetId == 9 and memory.goal == sighting(9, MID).position
+)
+result = EchoRules.step(memory, both(sighting(1, Config.AttackRange - 1), sighting(9, MID)), now + 0.3, Config)
+check("nor attack it when it comes within reach", memory.state == "Chase" and memory.targetId == 9)
+
+-- A noise looked into in between is not a way round the limit either. The target is hidden for one tick, in
+-- which a noise is heard, and is back within the grace: still the sighting the chase already had.
+memory, now = exhaustedChase()
+local rest = EchoRules.searchSeconds(memory, Config)
+EchoRules.step(memory, hears(THERE), now + 0.1, Config)
+check("a noise heard with the old target hidden for a tick is looked into", memory.state == "Investigate")
+local restarted = false
+for tick = 2, 40 do
+	EchoRules.step(memory, sees(if tick > 30 then Config.AttackRange else MID, 1), now + tick * 0.1, Config)
+	if memory.state ~= "Investigate" then
+		restarted = true
+	end
+end
+check("the old sighting, back within the grace, does not restart the chase through that investigation", not restarted)
+EchoRules.step(memory, sees(MID, 1), now + rest - 0.1, Config)
+check("for as long as a search would have lasted", memory.state == "Investigate")
+EchoRules.step(memory, sees(MID, 1), now + rest + EDGE, Config)
+check("after that rest the target is detected again from scratch", memory.state == "Stalk")
+EchoRules.step(memory, sees(MID, 1), now + rest + Config.StalkExposeSeconds - 0.1, Config)
+check("with a full exposure time of its own", memory.state == "Stalk")
+result = EchoRules.step(memory, sees(MID, 1), now + rest + EDGE + Config.StalkExposeSeconds + EDGE, Config)
+check(
+	"and the chase that follows has a clock of its own",
+	memory.state == "Chase" and result.reason == "target exposed" and memory.since > now + rest
+)
+-- Noises cannot stretch that rest: it ends when it was due, wherever the creature is by then.
+memory, now = exhaustedChase()
+rest = EchoRules.searchSeconds(memory, Config)
+for second = 1, math.floor(rest) - 1 do
+	EchoRules.step(memory, sees(MID, 1), now + second - 0.1, Config)
+	EchoRules.step(memory, hears(THERE), now + second, Config) -- hidden and noisy for a tick
+	EchoRules.step(memory, sees(MID, 1), now + second + 0.3, Config) -- back within the grace
+end
+check("a target that keeps making noise is still left alone during the rest", memory.state == "Investigate")
+EchoRules.step(memory, sees(MID, 1), now + rest + EDGE, Config)
+check("and is not left alone any longer than that", memory.state == "Stalk")
 
 memory, now = exhaustedChase()
 local searchEnds = memory.since + EchoRules.searchSeconds(memory, Config) + EDGE
@@ -411,12 +486,15 @@ local limitChaseStart = memory.since
 for second = 1, Config.ChaseMaxSeconds - 2 do
 	EchoRules.step(memory, sees(MID, 1), limitChaseStart + second, Config)
 end
-result = EchoRules.step(memory, blockedSeeing(MID), limitChaseStart + Config.ChaseMaxSeconds - 1, Config)
+local movedTo = Vector3.new(33, 0, 3)
+local heldPercept = blockedSeeing(MID)
+heldPercept.seen.position = movedTo
+result = EchoRules.step(memory, heldPercept, limitChaseStart + Config.ChaseMaxSeconds - 1, Config)
 check(
 	"a path blocked before the limit with the target in view holds the chase",
 	memory.state == "Chase" and result.reason == nil and memory.since == limitChaseStart
 )
-check("and keeps aiming at where the target is seen", memory.goal == HERE)
+check("and keeps aiming at where the target is seen now", memory.goal == movedTo)
 result = EchoRules.step(memory, blockedSeeing(MID), limitChaseStart + Config.ChaseMaxSeconds + EDGE, Config)
 check(
 	"that held chase still ends at its original limit",
@@ -480,6 +558,36 @@ check(
 	memory.state == "Chase" and memory.since > firstChase
 )
 
+-- The clock of a chase belongs to the sighting it follows: a route that fails and a noise looked into, with the
+-- target hidden for two ticks in all, do not buy a new chase limit.
+memory = reach("Chase")
+firstChase = memory.since
+EchoRules.step(memory, sees(MID, 1), firstChase + 5.9, Config)
+EchoRules.step(memory, { arrived = false, blocked = true, at = THERE }, firstChase + 6, Config)
+check("setup: the route fails with the target hidden for a tick", memory.state == "Search")
+EchoRules.step(memory, hears(THERE), firstChase + 6.1, Config)
+check("setup: a noise on the next hidden tick is looked into", memory.state == "Investigate")
+EchoRules.step(memory, sees(MID, 1), firstChase + 6.2, Config)
+EchoRules.step(memory, sees(MID, 1), firstChase + 6.3, Config)
+check(
+	"the same sighting, chased again after that detour, keeps the clock of the first chase",
+	memory.state == "Chase" and memory.since == firstChase
+)
+result = EchoRules.step(memory, sees(MID, 1), firstChase + Config.ChaseMaxSeconds + EDGE, Config)
+check("and runs out when the first chase would have", memory.state == "Search" and result.reason == "chase timed out")
+
+-- A chase that reached an attack is over: the next one starts its own clock.
+memory, now = reach("Cooldown")
+for half = 1, math.floor(Config.CooldownSeconds / 0.5) - 1 do
+	EchoRules.step(memory, sees(MID, 1), now + half * 0.5, Config) -- in view all through the recovery
+end
+EchoRules.step(memory, sees(MID, 1), now + Config.CooldownSeconds + EDGE, Config)
+EchoRules.step(memory, sees(MID, 1), now + Config.CooldownSeconds + 0.2, Config)
+check(
+	"a chase after an attack and its recovery has a clock of its own, on the same sighting too",
+	memory.state == "Chase" and memory.since > now + Config.CooldownSeconds
+)
+
 memory, now, result = exhaustedChase(sees(Config.AttackRange, 1))
 check(
 	"a target in range on the tick of the limit is not attacked: the chase is over",
@@ -529,6 +637,18 @@ EchoRules.step(memory, visibleNow({ sighting(1, Config.AttackRange), sighting(2,
 check(
 	"during the wind-up the creature keeps facing its target, not the nearer player",
 	memory.clue.position == sighting(1, Config.AttackRange).position
+)
+memory, now = reach("Attack")
+local facedBefore = memory.clue.position
+EchoRules.step(memory, visibleNow({ sighting(2, 2) }), now + 0.5, Config)
+check(
+	"with its target hidden, the wind-up does not turn to another player in view",
+	memory.clue.position == facedBefore
+)
+result = EchoRules.step(memory, visibleNow({ sighting(2, 2) }), now + Config.AttackWindupSeconds + EDGE, Config)
+check(
+	"and that wind-up ends as a miss on its own target",
+	result.attack ~= nil and not result.attack.hit and result.attack.targetId == 1
 )
 
 -- Height: a target above or below the creature's floor is not in reach, however close on the plane.
