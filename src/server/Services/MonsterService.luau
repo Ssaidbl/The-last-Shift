@@ -222,6 +222,11 @@ local function requestPath(run: Run, destination: Vector3?, now: number)
 		run.computing = false
 		clearRoute(run)
 		if not waypoints then
+			local wanted = destinationFor(run)
+			if wanted and (wanted - target).Magnitude > Config.RepathDistance then
+				run.staleRoutes += 1 -- the destination moved on meanwhile: this is not a blocked path for the new one
+				return
+			end
 			run.blocked = true -- no route: the rules decide whether to wait or to fall back
 			run.failedGoal = target
 			run.failedAt = os.clock()
@@ -376,11 +381,17 @@ local function decide(run: Run, now: number)
 	local visible = see(run)
 	local seen = visible[1]
 	run.seeing = seen ~= nil
+	-- An arrival counts only for the place the rules want now: a clue that moved on has not been reached yet.
+	local arrived = run.arrived
+	local goal, reached = memory.goal, run.pathGoal
+	if memory.state == "Investigate" and goal then
+		arrived = arrived and reached ~= nil and (goal - reached).Magnitude <= Config.RepathDistance
+	end
 	local result = EchoRules.step(memory, {
 		seen = seen,
 		visible = visible,
 		heard = hear(run),
-		arrived = run.arrived,
+		arrived = arrived,
 		blocked = run.blocked,
 		at = floorPosition(run),
 	}, now, Config)
@@ -418,9 +429,13 @@ local function decide(run: Run, now: number)
 		run.arrived = false
 		invalidateRoute(run)
 	end
-	-- While it stands watching or winding up, it turns toward the last confirmed position. Turning is not moving.
+	-- While it stands watching or winding up, or chasing with nowhere to walk, it turns toward the last confirmed
+	-- position: a target it cannot reach does not leave its view by stepping aside. Turning is not moving.
 	local clue = memory.clue
-	if clue and (memory.state == "Stalk" or memory.state == "Attack") then
+	local standing = memory.state == "Stalk"
+		or memory.state == "Attack"
+		or (memory.state == "Chase" and run.waypointIndex > #run.waypoints)
+	if clue and standing then
 		local feet = floorPosition(run)
 		local toward = Vector3.new(clue.position.X - feet.X, 0, clue.position.Z - feet.Z)
 		if toward.Magnitude > 0.5 then

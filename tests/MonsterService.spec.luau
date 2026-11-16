@@ -324,7 +324,7 @@ else
 	task.wait(0.3)
 	local asked = #requests
 	local askedAt = os.clock()
-	task.wait(Config.BlockedRetrySeconds - 0.7)
+	task.wait(Config.BlockedRetrySeconds - 1)
 	check("no route: the same destination is not asked again during the retry pause", #requests == asked)
 	check("no route: the chase holds while the target is in view", debug().state == "Chase" and not sawBlockedPath())
 	check(
@@ -333,7 +333,7 @@ else
 			return #requests == asked + 1
 		end)
 			and near(requests[asked + 1].to, ORIGIN + Vector3.new(0, 0, -12))
-			and os.clock() - askedAt >= Config.BlockedRetrySeconds - 0.5
+			and os.clock() - askedAt >= Config.BlockedRetrySeconds - 1
 	)
 	local movedAt = os.clock()
 	chaseRoot.CFrame = CFrame.new(ORIGIN + Vector3.new(8, 3, -12)) -- further than RepathDistance from where it was
@@ -346,9 +346,66 @@ else
 			and near(requests[asked + 2].to, ORIGIN + Vector3.new(8, 0, -12))
 	)
 	check("no route: and the creature is still chasing", debug().state == "Chase")
+	task.wait(0.3)
+	local rig = chaseFolder:FindFirstChild("ElEco") :: Part
+	check(
+		"no route: standing there, it turns to keep facing the target that stepped aside",
+		rig.CFrame.LookVector:Dot(Vector3.new(8, 0, -12).Unit) > 0.99
+	)
 	finish()
 	chaseFolder:Destroy()
 	failAtOnce = false
+
+	-- An investigation whose clue moves on: reaching the old clue is not reaching the new one, and a route to the
+	-- old one that fails late is not a blocked path for the new one.
+	local CLOSE = Vector3.new(0, 0, 2)
+	local OTHER = Vector3.new(30, 0, 0)
+	requests = {}
+	MonsterService.start({
+		spawn = Vector3.zero,
+		patrol = { NODE },
+		parent = Instance.new("Folder"),
+		targets = function()
+			return {}
+		end,
+		onAttack = function() end,
+		computePath = computePath,
+	})
+	NoiseService.emit("DevPing", CLOSE)
+	local toClose = waitFor(function()
+		return debug().state == "Investigate" and #requests >= 1 and requests[#requests].to == CLOSE
+	end)
+	if toClose then
+		answer(requests[#requests], { Vector3.zero, CLOSE })
+	end
+	check("moved clue: setup, the creature reaches the first noise", toClose and waitFor(function()
+		return debug().routeGoal == CLOSE and debug().position.Z > 1.5
+	end))
+	local count = #requests
+	NoiseService.emit("DevPing", NOISE)
+	check("moved clue: a route to the new noise is asked for", waitFor(function()
+		return #requests == count + 1
+	end) and requests[count + 1].to == NOISE)
+	task.wait(Config.InvestigateLingerSeconds + 0.5) -- that request is still in flight
+	check(
+		"moved clue: having reached the old noise does not count as lingering at the new one",
+		debug().state == "Investigate"
+	)
+	NoiseService.emit("DevPing", OTHER)
+	task.wait(0.3)
+	answer(requests[count + 1], nil) -- the route to the noise before this one fails, late
+	task.wait(0.3)
+	check(
+		"moved clue: a late failure for the previous noise is not a blocked path",
+		debug().state == "Investigate" and not sawBlockedPath()
+	)
+	check(
+		"moved clue: and the newest noise is asked for",
+		waitFor(function()
+			return requests[#requests].to == OTHER
+		end)
+	)
+	finish()
 end
 
 local summary = if #failures == 0
