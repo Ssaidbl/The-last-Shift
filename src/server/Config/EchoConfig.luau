@@ -7,6 +7,9 @@ return table.freeze({
 	-- Stalk: the target is "exposed" when it comes this close, or stays in sight this long.
 	ExposeDistance = 18,
 	StalkExposeSeconds = 4,
+	-- A gap in view no longer than this keeps the watch time a target had (a blink at a corner, a pillar, another
+	-- player crossing); a longer one starts it over. Time out of view is never counted.
+	SightGraceSeconds = 0.6,
 
 	-- Stalk and Chase give up after this long without a fresh sighting.
 	LoseSightSeconds = 4,
@@ -24,6 +27,9 @@ return table.freeze({
 
 	-- Attack: readable wind-up before the hit can land, then a recovery with no new attack.
 	AttackRange = 6,
+	-- A hit also needs the target's feet within this height of the creature's floor: no hits through a ceiling.
+	-- Higher than a jump (7.2 studs), so jumping at the end of the warning is not a dodge.
+	AttackVerticalReach = 8,
 	AttackWindupSeconds = 1.2,
 	CooldownSeconds = 5,
 
@@ -46,6 +52,8 @@ return table.freeze({
 		SensorAlign = table.freeze({ radius = 45, client = false }),
 		SampleDeposit = table.freeze({ radius = 45, client = false }),
 		LeverPull = table.freeze({ radius = 70, client = false }),
+		-- A sprint footstep, derived by the server from the movement it observes. Walking makes no noise.
+		SprintStep = table.freeze({ radius = 40, client = false }),
 	}),
 	-- Which noise an accepted objective action makes, by RequestInteract action id. An action missing here is silent.
 	ObjectiveNoise = table.freeze({
@@ -57,6 +65,10 @@ return table.freeze({
 		pull = "LeverPull",
 	}),
 	NoiseRequestIntervalSeconds = 1,
+	-- Sprint footsteps: at most one every SprintStepSeconds per player, and only while the server sees the character
+	-- cover at least this fraction of the speed it authorized.
+	SprintStepSeconds = 0.4,
+	SprintStepMinSpeedFraction = 0.6,
 	NoiseQueueLimit = 16,
 
 	-- Cues reach only the players this close to the creature.
@@ -73,6 +85,9 @@ return table.freeze({
 
 	-- Navigation: at most one path request per RepathSeconds, and none while the goal moved less than RepathDistance.
 	RepathSeconds = 0.5,
+	-- After a route request found no path, the same destination is not asked again for this long: a target in view
+	-- that cannot be reached is waited for, not hammered with requests. A destination that moved is asked at once.
+	BlockedRetrySeconds = 2,
 	RepathDistance = 4,
 	ArriveDistance = 3,
 	SearchRadius = 20,

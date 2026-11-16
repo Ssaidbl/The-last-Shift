@@ -13,6 +13,7 @@
         "RequestUseItem": { "$className": "RemoteEvent" },
         "RequestNoiseAction": { "$className": "RemoteEvent" },
         "RequestContractClaim": { "$className": "RemoteEvent" },
+        "RequestSprint": { "$className": "RemoteEvent" },
         "MissionStateChanged": { "$className": "RemoteEvent" },
         "InteractionFeedback": { "$className": "RemoteEvent" },
         "MonsterCue": { "$className": "RemoteEvent" }

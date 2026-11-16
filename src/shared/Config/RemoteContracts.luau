@@ -10,6 +10,7 @@ return table.freeze({
 		"RequestUseItem",
 		"RequestNoiseAction",
 		"RequestContractClaim",
+		"RequestSprint",
 	}),
 	ServerToClient = table.freeze({
 		"MissionStateChanged",

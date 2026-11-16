@@ -186,6 +186,13 @@ function EchoPresenceService.objectiveNoise(actionId: string, position: Vector3)
 	end
 end
 
+-- A sprint footstep the server derived from a member's observed movement, at the character's own position.
+function EchoPresenceService.sprintStep(position: Vector3)
+	if current then
+		NoiseService.emit("SprintStep", position)
+	end
+end
+
 -- Call when the run closes. Safe to call twice, and when the creature never appeared.
 function EchoPresenceService.stop()
 	local presence = current

@@ -16,6 +16,7 @@ local RemoteRequests = require(ReplicatedStorage.Shared.Types.RemoteRequests)
 local ExpeditionPlan = require(script.Parent.Parent.Logic.ExpeditionPlan)
 local MatchRules = require(script.Parent.Parent.Logic.MatchRules)
 local MapService = require(script.Parent.MapService)
+local MovementService = require(script.Parent.MovementService)
 
 local Config = Shared.GameConfig
 
@@ -55,8 +56,6 @@ type Carry = {
 	kind: "fuse" | "sample",
 	name: string,
 	prop: BasePart,
-	humanoid: Humanoid?,
-	walkSpeed: number?,
 }
 
 type Status = { progress: string, complete: boolean, locked: boolean }
@@ -253,12 +252,7 @@ local function pickUp(run: Run, player: Player, prop: BasePart, kind: "fuse" | "
 	end
 	local carry: Carry = { kind = kind, name = prop.Name, prop = prop }
 	if kind == "sample" then
-		local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-		if humanoid then
-			carry.humanoid = humanoid
-			carry.walkSpeed = humanoid.WalkSpeed
-			humanoid.WalkSpeed *= Config.SampleCarrierSpeedMultiplier
-		end
+		MovementService.setModifier(player, "carry", Config.SampleCarrierSpeedMultiplier)
 	end
 	run.carrying[player] = carry
 	setPropVisible(prop, false)
@@ -271,9 +265,7 @@ local function consume(run: Run, player: Player): Carry?
 	local carry = run.carrying[player]
 	if carry then
 		run.carrying[player] = nil
-		if carry.humanoid and carry.walkSpeed then
-			carry.humanoid.WalkSpeed = carry.walkSpeed
-		end
+		MovementService.setModifier(player, "carry", nil)
 	end
 	return carry
 end

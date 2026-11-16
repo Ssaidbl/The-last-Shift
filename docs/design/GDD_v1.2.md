@@ -225,6 +225,22 @@ Decidido por el usuario el 13 de noviembre de 2026. La geometría no cambia; cam
 
 - El punto de aparición de El Eco y el orden de sus circuitos de patrulla también varían en cada expedición (sección 6).
 
+### Movimiento, sprint y conductos (primera versión)
+
+Encargo del usuario tras su playtest del 15 de noviembre de 2026; las tres decisiones marcadas las aprobó ese mismo día. Los valores son configurables y provisionales.
+
+- **Sprint.** El jugador puede correr mientras tenga stamina. Correr gasta stamina; al agotarse hay que esperar a recuperar una parte antes de volver a correr. El servidor autoriza el sprint y lleva la stamina; el cliente adelanta la respuesta para que el control sea inmediato y muestra una barra, sonido de pasos y esfuerzo y efectos moderados, que se pueden reducir.
+
+- **Correr hace ruido.** Los pasos de sprint los oye El Eco. El servidor los deduce del movimiento que él mismo confirma, con cadencia y alcance limitados, solo durante la expedición; el cliente nunca envía posiciones ni velocidades. Caminar no hace ruido. Es la estrategia que se ofrece al jugador: escapar deprisa o pasar desapercibido.
+
+- **Muestra y sprint (aprobado).** Quien lleva la muestra puede correr. La penalización del 30 % se aplica igual al caminar y al correr.
+
+- **Rejillas, conductos y pasos bajos (aprobado).** Se entra con un botón sobre la rejilla, por el contrato de interacción existente; el personaje adopta la postura baja de forma automática. Dentro, el jugador recorre el trayecto por su propio pie, puede retroceder y sale por cualquier boca. Dentro no se corre. Los conductos unen zonas reales de la instalación y ninguno permite rodear la compuerta de extracción.
+
+- **El Eco y los conductos (aprobado).** El Eco no cabe y no entra. Puede golpear a un jugador que está en la boca, entrando o saliendo, si lo percibe y lo tiene a su alcance; la protección física empieza cuando el jugador ya está dentro. Nunca hay daño a través de una pared.
+
+- **El refugio tiene riesgo.** Si El Eco ve u oye a alguien usar una boca, va a investigarla y puede recorrer una ruta real hasta una salida probable de ese conducto. No sabe por cuál sale el jugador: elige a partir de la boca observada y de las rutas válidas, con pesos que cambian con lo que ha visto en esa expedición, y lo señala.
+
 ### Diseño de tensión
 
 - Tensión baja: ambiente, ruidos distantes y señales incompletas; no saturar con jumpscares.

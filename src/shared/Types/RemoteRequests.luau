@@ -8,6 +8,8 @@ export type RequestInteract = (interactionId: string, actionId: string) -> ()
 export type RequestUseItem = (itemId: string, targetId: string?) -> ()
 export type RequestNoiseAction = (noiseType: string) -> ()
 export type RequestContractClaim = (contractId: string) -> ()
+-- Intent only: the player wants to sprint, or stops wanting to. The server decides whether they do.
+export type RequestSprint = (wants: boolean) -> ()
 
 -- Server-to-client payloads. Only the server builds and fires them.
 -- "downed" is temporary: a teammate may still rescue the member, or their time runs out.
